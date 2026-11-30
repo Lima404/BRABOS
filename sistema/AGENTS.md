@@ -1714,8 +1714,12 @@ pagamento (`lib/admin/filtros.ts`). Mora na URL, aplica com `pushState`.
 - **Pendente = pago, sem barbearia e SEM `acesso_ate`.** Só `barbearia_id`
   não basta: apagar a conta o devolve a null, e o convite velho voltaria
   a valer.
-- **O sistema manda o e-mail pelo Resend** (`lib/email/resend.ts`, um
-  `fetch`, sem pacote) — pedido do Gabriel logo depois da 0048. E-mail que
+- **O envio do e-mail está DESLIGADO, por escolha** (Gabriel, 30/11/2026).
+  Sem `RESEND_API_KEY`, `envioLigado()` é falso e a tela não fala de
+  envio: "Criar convite" e a mensagem pronta. Criar a chave na Vercel (e
+  Redeploy) liga tudo, sem mexer no código.
+- **Ligado, quem manda é o Resend** (`lib/email/resend.ts`, um
+  `fetch`, sem pacote). E-mail que
   não sai NÃO desfaz o convite: o link já vale, a tela diz o motivo e
   mantém a mensagem pronta (copiar, ou `mailto:`). `convite_enviado_em`
   (0049) é o que faz o painel mostrar "e-mail não enviado".
@@ -1726,8 +1730,8 @@ pagamento (`lib/admin/filtros.ts`). Mora na URL, aplica com `pushState`.
   um e-mail só, e o reenvio de amanhã manda outro.
 - **O link do e-mail usa `SITE`**, a única exceção à regra de `lib/site.ts`:
   mandado do `localhost`, levaria a barbearia para o lugar errado.
-- Configurar: domínio verificado no Resend (registros no DNS da GoDaddy) e
-  `RESEND_API_KEY` na Vercel. Sem a chave, tudo segue à mão.
+- Para ligar, falta também verificar o domínio no Resend (registros no DNS
+  da GoDaddy).
 - As funções `admin_*` do convite começam por `sou_admin()`.
   `convite_do_cadastro` é aberta, como a `situacao_do_pedido`: o id
   sorteado é a chave.

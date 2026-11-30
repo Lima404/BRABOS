@@ -32,9 +32,12 @@ import { diaDoMomento, sanitizarNome } from "@/lib/formato";
 import { chaves } from "@/lib/query";
 
 /**
- * Convidar barbearia (0048): o Painel Admin cria o convite e o sistema manda
- * o e-mail (0049). A mensagem pronta continua na tela: serve para mandar
- * também no WhatsApp, e é a saída quando o e-mail não sai.
+ * Convidar barbearia (0048): o Painel Admin cria o convite e a tela entrega a
+ * mensagem pronta, para o WhatsApp ou o e-mail.
+ *
+ * Com a chave do Resend na Vercel (`envioLigado`), o sistema também manda o
+ * e-mail (0049). Sem ela, nada na tela fala de envio: um botão que sempre
+ * falha e um aviso em todo convite seriam só ruído.
  */
 
 function BotoesDaMensagem({ convite }: { convite: ConviteDeBarbearia }) {
@@ -118,9 +121,11 @@ type Erros = { email?: string; meses?: string };
 
 export function ConvidarBarbearia({
   aberto,
+  envioLigado,
   aoFechar,
 }: {
   aberto: boolean;
+  envioLigado: boolean;
   aoFechar: () => void;
 }) {
   const [email, setEmail] = useState("");
@@ -131,6 +136,7 @@ export function ConvidarBarbearia({
   const [pendente, setPendente] = useState(false);
   const [criado, setCriado] = useState<ConviteCriado | null>(null);
   const clienteQuery = useQueryClient();
+  const enviado = Boolean(criado?.convite.enviadoEm);
 
   async function convidar(e: React.FormEvent) {
     e.preventDefault();
@@ -169,16 +175,16 @@ export function ConvidarBarbearia({
       }}
       titulo={
         criado
-          ? criado.falhaNoEnvio
-            ? "Convite criado"
-            : "Convite enviado"
+          ? enviado
+            ? "Convite enviado"
+            : "Convite criado"
           : "Convidar barbearia"
       }
       descricao={
         criado
-          ? criado.falhaNoEnvio
-            ? "Falta mandar a mensagem para a barbearia."
-            : "A barbearia já pode criar a conta."
+          ? enviado
+            ? "A barbearia já pode criar a conta."
+            : "Falta mandar a mensagem para a barbearia."
           : "Ela cria a conta pelo link, sem passar pelo pagamento."
       }
       rodape={
@@ -192,7 +198,13 @@ export function ConvidarBarbearia({
               Cancelar
             </Button>
             <Button type="submit" form="formulario-convite" size="lg" disabled={pendente}>
-              {pendente ? "Enviando…" : "Enviar convite"}
+              {envioLigado
+                ? pendente
+                  ? "Enviando…"
+                  : "Enviar convite"
+                : pendente
+                  ? "Criando…"
+                  : "Criar convite"}
             </Button>
           </>
         )
@@ -205,13 +217,14 @@ export function ConvidarBarbearia({
               {criado.falhaNoEnvio} O convite vale assim mesmo: mande a mensagem
               abaixo, ou tente o envio de novo em Convites pendentes.
             </Alerta>
-          ) : (
+          ) : null}
+          {enviado ? (
             <Alerta tom="sucesso" titulo="E-mail enviado">
               Foi para <span className="break-all">{criado.convite.email}</span>. Se
               não aparecer, peça para olhar no spam, ou mande a mensagem abaixo no
               WhatsApp.
             </Alerta>
-          )}
+          ) : null}
           <p
             className="rounded-lg border border-border bg-secondary/40 p-4 text-base break-words whitespace-pre-line"
             aria-label="Mensagem do convite"
@@ -288,7 +301,7 @@ export function ConvidarBarbearia({
  * botão de convidar já está no topo, e um cartão vazio permanente só
  * empurraria a lista de contas para baixo.
  */
-export function ConvitesPendentes() {
+export function ConvitesPendentes({ envioLigado }: { envioLigado: boolean }) {
   const [paraCancelar, setParaCancelar] = useState<ConviteDeBarbearia | null>(null);
   const { data, isError, error, refetch, isRefetching } = useQuery({
     queryKey: chaves.admin.convites,
@@ -344,15 +357,20 @@ export function ConvitesPendentes() {
                         e-mail enviado em{" "}
                         <time dateTime={c.enviadoEm}>{diaDoMomento(c.enviadoEm)}</time>
                       </>
-                    ) : (
+                    ) : envioLigado ? (
                       <span className="font-medium text-atendendo">
                         e-mail não enviado
                       </span>
+                    ) : (
+                      <>
+                        criado em{" "}
+                        <time dateTime={c.criadoEm}>{diaDoMomento(c.criadoEm)}</time>
+                      </>
                     )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <BotaoDeEnvio convite={c} />
+                  {envioLigado ? <BotaoDeEnvio convite={c} /> : null}
                   <BotoesDaMensagem convite={c} />
                   <Button
                     variant="ghost"

@@ -4,6 +4,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { listarBarbeariasDoPainel, listarConvites } from "@/app/(sistema)/admin/acoes";
 import { ListaDeBarbearias } from "@/components/admin/lista-barbearias";
 import { dadosOuErro } from "@/lib/consulta";
+import { envioLigado } from "@/lib/email/resend";
 import { chaves, obterQueryClient } from "@/lib/query";
 
 export const metadata: Metadata = { title: "Barbearias · Painel Admin" };
@@ -25,7 +26,7 @@ export default async function BarbeariasDoPainel() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <ListaDeBarbearias />
+      <ListaDeBarbearias envioLigado={envioLigado()} />
     </HydrationBoundary>
   );
 }

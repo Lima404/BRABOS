@@ -9,8 +9,8 @@ import "server-only";
  *   EMAIL_REMETENTE  opcional. O domínio precisa estar verificado no
  *                    Resend; sem ela, vale o remetente abaixo.
  *
- * Sem a chave nada quebra: quem chama recebe o motivo e a tela oferece a
- * mensagem para mandar à mão.
+ * Sem a chave nada quebra: a tela esconde o envio e fica só a mensagem
+ * pronta para mandar à mão. É o estado escolhido em 30/11/2026.
  */
 
 const REMETENTE_PADRAO = "BARBOS <convite@barboss.com.br>";
@@ -37,6 +37,11 @@ function motivo(status: number, nome: string, mensagem: string): string {
     return "O Resend recusou este endereço de e-mail.";
   }
   return "O serviço de e-mail não respondeu. Tente de novo em instantes.";
+}
+
+/** Há chave? Sem ela a tela nem oferece o envio. Lida a cada requisição. */
+export function envioLigado(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
 export async function enviarEmail(entrada: {

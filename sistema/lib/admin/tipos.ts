@@ -50,7 +50,10 @@ export type ConviteDeBarbearia = {
 /** O convite criado e o que houve com o e-mail dele: um não depende do outro. */
 export type ConviteCriado = {
   convite: ConviteDeBarbearia;
-  /** `null` = o e-mail saiu. */
+  /**
+   * Por que o e-mail não saiu. `null` = saiu (`convite.enviadoEm`
+   * preenchido), ou o envio está desligado e nem foi tentado.
+   */
   falhaNoEnvio: string | null;
 };
 

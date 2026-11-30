@@ -41,7 +41,7 @@ import {
   htmlDoConvite,
   mensagemDoConvite,
 } from "@/lib/admin/mensagem-convite";
-import { enviarEmail } from "@/lib/email/resend";
+import { enviarEmail, envioLigado } from "@/lib/email/resend";
 import { SITE } from "@/lib/site";
 import { nomeParaBanco } from "@/lib/formato";
 
@@ -215,6 +215,8 @@ export async function convidarBarbearia(entrada: {
  * levaria a barbearia para o lugar errado.
  */
 async function mandarConvite(convite: ConviteDeBarbearia): Promise<ConviteCriado> {
+  if (!envioLigado()) return { convite, falhaNoEnvio: null };
+
   const envio = await enviarEmail({
     para: convite.email,
     assunto: ASSUNTO_DO_CONVITE,
@@ -258,6 +260,9 @@ export async function reenviarConvite(id: string): Promise<Resultado> {
     return { ok: false, erro: "Esse convite já foi usado ou cancelado. Recarregue a página." };
   }
 
+  if (!envioLigado()) {
+    return { ok: false, erro: "O envio automático está desligado. Mande a mensagem à mão." };
+  }
   const { falhaNoEnvio } = await mandarConvite(convite);
   return falhaNoEnvio ? { ok: false, erro: falhaNoEnvio } : { ok: true };
 }

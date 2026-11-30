@@ -38,7 +38,12 @@ import { chaves } from "@/lib/query";
  * vem antes da pesquisa, com a contagem de cada lado escrita na opção — dá
  * para responder sem clicar.
  */
-export function ListaDeBarbearias() {
+export function ListaDeBarbearias({
+  envioLigado,
+}: {
+  /** O sistema manda o e-mail do convite? Quem sabe é o servidor. */
+  envioLigado: boolean;
+}) {
   const [pagamento, setPagamento] = useState<PagamentoDoFiltro>("todas");
   const [busca, setBusca] = useState("");
   const [convidando, setConvidando] = useState(false);
@@ -114,6 +119,7 @@ export function ListaDeBarbearias() {
       <ConvidarBarbearia
         key={sessao}
         aberto={convidando}
+        envioLigado={envioLigado}
         aoFechar={() => setConvidando(false)}
       />
     </header>
@@ -158,7 +164,7 @@ export function ListaDeBarbearias() {
     <div className="flex flex-col gap-6">
       {cabecalho}
 
-      <ConvitesPendentes />
+      <ConvitesPendentes envioLigado={envioLigado} />
 
       <section
         aria-label="Filtrar barbearias"
