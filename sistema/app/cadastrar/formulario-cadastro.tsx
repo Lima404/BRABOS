@@ -16,16 +16,24 @@ const INICIAL: EstadoCadastro = {};
  * O formulário só aparece com um pedido pago em mãos (ver `page.tsx`). O
  * pedido viaja escondido e o servidor confere de novo antes de criar a conta.
  */
-export function FormularioCadastro({ pedido }: { pedido: string }) {
+export function FormularioCadastro({
+  pedido,
+  convite,
+}: {
+  pedido: string;
+  /** Veio de um convite (0048): o e-mail já está decidido. */
+  convite?: { email: string; nome: string | null };
+}) {
   const [estado, acao, enviando] = useActionState(criarConta, INICIAL);
   const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [nomeBarbearia, setNomeBarbearia] = useState("");
+  const [nomeBarbearia, setNomeBarbearia] = useState(convite?.nome ?? "");
   const idNome = useId();
   const idEmail = useId();
   const idSenha = useId();
   const idErro = useId();
   const idDica = useId();
   const idDicaNome = useId();
+  const idDicaEmail = useId();
 
   // Cadastro aceito: a tela vira instrução, não formulário.
   if (estado.enviadoPara) {
@@ -107,9 +115,22 @@ export function FormularioCadastro({ pedido }: { pedido: string }) {
           autoCorrect="off"
           spellCheck={false}
           required
-          aria-describedby={estado.erro ? idErro : undefined}
+          // `readOnly` e não `disabled`: campo desabilitado não vai no envio.
+          readOnly={convite !== undefined}
+          defaultValue={convite?.email}
+          aria-describedby={
+            [estado.erro ? idErro : "", convite ? idDicaEmail : ""]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
+          className={convite ? "bg-muted" : undefined}
           placeholder="contato@suabarbearia.com.br"
         />
+        {convite ? (
+          <p id={idDicaEmail} className="text-sm text-muted-foreground">
+            O convite é deste e-mail. É com ele que você vai entrar.
+          </p>
+        ) : null}
       </div>
 
       <div className="space-y-2">

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { SENHA_MINIMA } from "@/lib/auth/senha";
-import { pedidoParaCadastro } from "@/lib/pagamento/pedido";
+import { conviteDoCadastro, pedidoParaCadastro } from "@/lib/pagamento/pedido";
 import { sanitizarNome } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
@@ -94,7 +94,26 @@ export async function criarConta(
   // endereço público: confere de novo. Quem cria a conta sem pedido (pela
   // API do Supabase, por fora daqui) nasce bloqueado de qualquer jeito — o
   // gatilho ao_criar_usuario só libera com pedido pago (0041).
-  const situacao = await pedidoParaCadastro(pedido);
+  const [situacao, convite] = await Promise.all([
+    pedidoParaCadastro(pedido),
+    conviteDoCadastro(pedido),
+  ]);
+  if (convite === "erro" || situacao === "erro") {
+    return { erro: "Não consegui conferir o cadastro agora. Tente de novo em instantes." };
+  }
+  if (convite) {
+    if (convite.usado) {
+      return { erro: "Esse convite já foi usado. Entre com o e-mail e a senha cadastrados." };
+    }
+    if (situacao !== "pode") {
+      return { erro: "Esse convite foi cancelado. Fale com a gente no WhatsApp." };
+    }
+    // Com outro e-mail o gatilho do banco (0048) não libera a conta: ela
+    // nasceria bloqueada, sem ninguém entender por quê. Recusar antes.
+    if (email !== convite.email) {
+      return { erro: `Este convite é do e-mail ${convite.email}. Use ele para criar a conta.` };
+    }
+  }
   if (situacao !== "pode") {
     return {
       erro:

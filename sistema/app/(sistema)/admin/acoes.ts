@@ -2,10 +2,15 @@
 
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { traduzirErro, traduzirExcecao } from "@/lib/admin/erros";
-import type {
-  BarbeariaNoPainel,
-  MovimentoDaBarbearia,
-  SituacaoPagamento,
+import {
+  CONVITE_MESES_MAX,
+  CONVITE_NOME_MAX,
+  emailValido,
+  mesesValidos,
+  type BarbeariaNoPainel,
+  type ConviteDeBarbearia,
+  type MovimentoDaBarbearia,
+  type SituacaoPagamento,
 } from "@/lib/admin/tipos";
 import {
   assinarFotos,
@@ -28,6 +33,7 @@ import {
   type TipoDeComunicado,
 } from "@/lib/comunicados/tipos";
 import type { Consulta } from "@/lib/consulta";
+import { nomeParaBanco } from "@/lib/formato";
 
 /**
  * O Painel Admin (0044).
@@ -96,6 +102,111 @@ export async function listarBarbeariasDoPainel(): Promise<
     };
   } catch (erro) {
     return { ok: false, erro: traduzirExcecao("admin_barbearias", erro) };
+  }
+}
+
+/** Os convites que ainda não viraram conta (0048). */
+export async function listarConvites(): Promise<Consulta<ConviteDeBarbearia[]>> {
+  try {
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("admin_convites");
+    if (error) return { ok: false, erro: traduzirErro("admin_convites", error) };
+
+    const linhas = (data ?? []) as Record<string, unknown>[];
+    return {
+      ok: true,
+      dados: linhas.map((l) => ({
+        id: String(l.id),
+        email: String(l.email ?? ""),
+        nome: texto(l.nome),
+        meses: inteiro(l.meses),
+        criadoEm: String(l.criado_em),
+      })),
+    };
+  } catch (erro) {
+    return { ok: false, erro: traduzirExcecao("admin_convites", erro) };
+  }
+}
+
+/**
+ * Convida uma barbearia: cria o pedido manual que vira conta só naquele
+ * e-mail, com os meses contados do cadastro (0048). Não manda e-mail — a
+ * tela mostra a mensagem pronta com o link.
+ */
+export async function convidarBarbearia(entrada: {
+  email: string;
+  nome: string;
+  meses: number;
+}): Promise<Consulta<ConviteDeBarbearia>> {
+  const email = String(entrada?.email ?? "").trim().toLowerCase();
+  const nome = nomeParaBanco(String(entrada?.nome ?? ""));
+  const meses = Number(entrada?.meses);
+
+  if (!emailValido(email)) {
+    return { ok: false, erro: "Esse e-mail não parece válido. Confira e tente de novo." };
+  }
+  if (nome.length > CONVITE_NOME_MAX) {
+    return { ok: false, erro: `O nome passa de ${CONVITE_NOME_MAX} letras.` };
+  }
+  if (!mesesValidos(meses)) {
+    return { ok: false, erro: `O acesso vai de 1 a ${CONVITE_MESES_MAX} meses.` };
+  }
+
+  try {
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("admin_convidar_barbearia", {
+      p_email: email,
+      p_meses: meses,
+      p_nome: nome || null,
+    });
+
+    if (error) {
+      if (error.hint === "ja_tem_conta") {
+        return { ok: false, erro: "Esse e-mail já tem conta no BARBOS." };
+      }
+      // Sem `hint`, é o índice único: dois cliques no mesmo segundo.
+      if (error.hint === "ja_convidado" || error.code === "23505") {
+        return {
+          ok: false,
+          erro: "Esse e-mail já tem um convite pendente. Para mudar o prazo, cancele o convite e mande outro.",
+        };
+      }
+      return { ok: false, erro: traduzirErro("admin_convidar_barbearia", error) };
+    }
+
+    return {
+      ok: true,
+      dados: {
+        id: String(data),
+        email,
+        nome: nome || null,
+        meses,
+        criadoEm: new Date().toISOString(),
+      },
+    };
+  } catch (erro) {
+    return { ok: false, erro: traduzirExcecao("admin_convidar_barbearia", erro) };
+  }
+}
+
+/** Cancela um convite pendente: o link deixa de abrir o cadastro. */
+export async function cancelarConvite(id: string): Promise<Resultado> {
+  if (!UUID.test(id)) {
+    return { ok: false, erro: "Convite não encontrado. Recarregue a página." };
+  }
+  try {
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("admin_cancelar_convite", { p_id: id });
+    if (error) return { ok: false, erro: traduzirErro("admin_cancelar_convite", error) };
+    if (data !== true) {
+      return {
+        ok: false,
+        erro: "Esse convite já foi usado ou cancelado. Recarregue a página.",
+      };
+    }
+    return { ok: true };
+  } catch (erro) {
+    return { ok: false, erro: traduzirExcecao("admin_cancelar_convite", erro) };
   }
 }
 

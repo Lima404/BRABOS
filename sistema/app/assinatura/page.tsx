@@ -6,7 +6,7 @@ import { sair } from "@/app/entrar/acoes";
 import { Logo } from "@/components/marca/logo";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
-import { diaCurto, linkDoWhatsApp, moeda } from "@/lib/formato";
+import { dataCurta, diaCurto, linkDoWhatsApp, moeda } from "@/lib/formato";
 import { PLANOS, WHATSAPP_DO_BARBOS } from "@/lib/pagamento/planos";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
@@ -30,6 +30,11 @@ function motivo(a: Assinatura): string {
   }
   if ((a.plano === "anual-cartao" || a.plano === "anual-pix") && ate) {
     return `Os 12 meses do seu plano anual terminaram em ${ate}.`;
+  }
+  // Convite (0048): o prazo em meses acabou. Só quando já passou: bloqueada
+  // à mão antes do fim, a data no futuro diria o contrário do que houve.
+  if (a.plano === "manual" && a.situacao === "pago" && a.acesso_ate) {
+    return `O acesso liberado para esta conta terminou em ${dataCurta(a.acesso_ate)}.`;
   }
   if (a.plano === "manual") {
     return "O acesso desta conta foi pausado.";

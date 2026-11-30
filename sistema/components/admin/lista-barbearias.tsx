@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Building2, RefreshCw, Search } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Building2, RefreshCw, Search, UserPlus } from "lucide-react";
 
 import { listarBarbeariasDoPainel } from "@/app/(sistema)/admin/acoes";
+import { ConvidarBarbearia, ConvitesPendentes } from "@/components/admin/convites";
 import { SeloDePagamento } from "@/components/admin/selo-pagamento";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,11 @@ import { chaves } from "@/lib/query";
 export function ListaDeBarbearias() {
   const [pagamento, setPagamento] = useState<PagamentoDoFiltro>("todas");
   const [busca, setBusca] = useState("");
+  const [convidando, setConvidando] = useState(false);
+  // Muda a cada abertura: o modal nasce limpo, sem efeito para zerar campos.
+  const [sessao, setSessao] = useState(0);
 
+  const clienteQuery = useQueryClient();
   const { data, isPending, isError, error, refetch, isRefetching } = useQuery({
     queryKey: chaves.admin.barbearias,
     queryFn: () => dadosOuErro(listarBarbeariasDoPainel()),
@@ -83,14 +88,34 @@ export function ListaDeBarbearias() {
           Todas as contas do BARBOS e o pagamento de cada uma.
         </p>
       </div>
-      <Button
-        variant="ghost"
-        onClick={() => refetch()}
-        disabled={isRefetching}
-      >
-        <RefreshCw className={isRefetching ? "animate-spin" : undefined} />
-        Atualizar
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            refetch();
+            clienteQuery.invalidateQueries({ queryKey: chaves.admin.convites });
+          }}
+          disabled={isRefetching}
+        >
+          <RefreshCw className={isRefetching ? "animate-spin" : undefined} />
+          Atualizar
+        </Button>
+        <Button
+          onClick={() => {
+            setSessao((n) => n + 1);
+            setConvidando(true);
+          }}
+        >
+          <UserPlus />
+          Convidar barbearia
+        </Button>
+      </div>
+
+      <ConvidarBarbearia
+        key={sessao}
+        aberto={convidando}
+        aoFechar={() => setConvidando(false)}
+      />
     </header>
   );
 
@@ -132,6 +157,8 @@ export function ListaDeBarbearias() {
   return (
     <div className="flex flex-col gap-6">
       {cabecalho}
+
+      <ConvitesPendentes />
 
       <section
         aria-label="Filtrar barbearias"
@@ -187,7 +214,7 @@ export function ListaDeBarbearias() {
           }
           descricao={
             barbearias.length === 0
-              ? "As contas aparecem aqui assim que alguém assina e cria o cadastro."
+              ? "As contas aparecem aqui assim que alguém assina ou aceita um convite."
               : "Troque o filtro de pagamento ou apague a pesquisa."
           }
           acao={

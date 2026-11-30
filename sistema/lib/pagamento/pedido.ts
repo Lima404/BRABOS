@@ -16,6 +16,37 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export type PedidoNoCadastro = "pode" | "aguardando" | "usado" | "recusado" | "ausente" | "erro";
 
+/** O convite do Painel Admin (0048) por trás do pedido, se for um. */
+export type ConviteNoCadastro = {
+  email: string;
+  nome: string | null;
+  meses: number;
+  /** Já abriu uma conta — mesmo que ela tenha sido apagada depois. */
+  usado: boolean;
+};
+
+/**
+ * `null` = pedido comum (pago no Asaas, ou convite do SQL Editor).
+ * `"erro"` = não deu para perguntar. Sem a 0048 no banco a função não
+ * existe, e aí não há convite nenhum: é `null`, não erro.
+ */
+export async function conviteDoCadastro(
+  pedido: unknown,
+): Promise<ConviteNoCadastro | null | "erro"> {
+  if (typeof pedido !== "string" || !UUID.test(pedido)) return null;
+
+  const { data, error } = await clienteSemSessao()
+    .rpc("convite_do_cadastro", { p_id: pedido })
+    .maybeSingle<ConviteNoCadastro>();
+
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    console.error("[BARBOS] falha ao ler o convite:", error.message);
+    return "erro";
+  }
+  return data;
+}
+
 export async function pedidoParaCadastro(pedido: unknown): Promise<PedidoNoCadastro> {
   if (typeof pedido !== "string" || !UUID.test(pedido)) return "ausente";
 

@@ -1699,6 +1699,31 @@ virou `components/dashboard/painel-periodo.tsx`, usado pelos dois
 diálogos. No lugar de serviço/barbeiro/produto entram barbearias e
 pagamento (`lib/admin/filtros.ts`). Mora na URL, aplica com `pushState`.
 
+### Convidar barbearia — migração 0048
+
+**Painel Admin → Barbearias → "Convidar barbearia"** (pedido do Gabriel em
+30/11/2026): e-mail, nome (opcional) e meses de acesso (1 a 60).
+
+- **O convite É um pedido `manual` já pago**, com `convite_email`,
+  `convite_nome` e `convite_meses`. O link, a tela de cadastro e o bloqueio
+  diário são os da 0041; o plano aparece como "Liberada à mão".
+- **Os meses contam do CADASTRO, não do convite.** Quem grava o
+  `acesso_ate` é o gatilho `ao_criar_usuario`.
+- **Vale só no e-mail convidado.** A tela trava o campo, a ação recusa
+  outro e-mail, e o gatilho não libera a conta: a barreira é ele.
+- **Pendente = pago, sem barbearia e SEM `acesso_ate`.** Só `barbearia_id`
+  não basta: apagar a conta o devolve a null, e o convite velho voltaria
+  a valer.
+- **O sistema não manda o e-mail.** Não há serviço de envio no projeto: a
+  tela entrega a mensagem pronta (copiar, ou `mailto:`), como no Atreides.
+  Quando houver, o lugar é `convidarBarbearia`.
+- As três funções `admin_*` começam por `sou_admin()`.
+  `convite_do_cadastro` é aberta, como a `situacao_do_pedido`: o id
+  sorteado é a chave.
+
+**A ordem de subir:** 0048 antes do deploy. Só acrescenta. O cadastro novo
+sem ela segue funcionando; o painel avisa que falta a migração.
+
 ### Notificações do sistema
 
 **Na tela é "Notificações"; no banco é `comunicados`.** `lib/notificacoes/`

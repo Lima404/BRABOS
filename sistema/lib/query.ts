@@ -123,6 +123,8 @@ export const chaves = {
   admin: {
     todas: ["admin"] as const,
     barbearias: ["admin", "barbearias"] as const,
+    /** Convites que ainda não viraram conta (0048). */
+    convites: ["admin", "convites"] as const,
     /** Somas por barbearia num intervalo (`fim` exclusivo). */
     movimento: (inicio: string, fim: string) =>
       ["admin", "movimento", inicio, fim] as const,

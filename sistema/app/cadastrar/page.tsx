@@ -8,7 +8,12 @@ import { Logo } from "@/components/marca/logo";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
 import { linkDoWhatsApp } from "@/lib/formato";
-import { pedidoParaCadastro, type PedidoNoCadastro } from "@/lib/pagamento/pedido";
+import { mesesPorExtenso } from "@/lib/admin/tipos";
+import {
+  conviteDoCadastro,
+  pedidoParaCadastro,
+  type PedidoNoCadastro,
+} from "@/lib/pagamento/pedido";
 import { PLANOS_NO_SITE, WHATSAPP_DO_BARBOS } from "@/lib/pagamento/planos";
 import { supabaseConfigurado } from "@/lib/supabase/config";
 
@@ -24,17 +29,25 @@ export const metadata: Metadata = { title: "Criar conta" };
  * WhatsApp. Nenhum é beco.
  *
  * As barbearias liberadas por fora chegam com um link de convite
- * (`gerar_convites`), que é um pedido já pago — mesmo caminho.
+ * (`gerar_convites`), que é um pedido já pago — mesmo caminho. O convite do
+ * Painel Admin (0048) também, com duas diferenças: o e-mail já vem decidido
+ * e os textos falam de convite, porque essa pessoa não pagou nada.
  */
 export default async function CadastrarPage({ searchParams }: PageProps<"/cadastrar">) {
   const { pedido } = await searchParams;
-  const situacao: PedidoNoCadastro = supabaseConfigurado
-    ? await pedidoParaCadastro(pedido)
-    : "erro";
+  const [doPedido, doConvite] = supabaseConfigurado
+    ? await Promise.all([pedidoParaCadastro(pedido), conviteDoCadastro(pedido)])
+    : (["erro", null] as const);
+
+  const convite = doConvite === "erro" ? null : doConvite;
+  const situacao: PedidoNoCadastro =
+    doConvite === "erro" ? "erro" : convite?.usado ? "usado" : doPedido;
 
   const whatsapp = linkDoWhatsApp(
     WHATSAPP_DO_BARBOS,
-    situacao === "aguardando" || situacao === "recusado"
+    convite
+      ? "Olá! Recebi um convite do BARBOS e não consegui criar a conta."
+      : situacao === "aguardando" || situacao === "recusado"
       ? "Olá! Paguei o plano do BARBOS e não consegui criar a conta."
       : "Olá! Quero criar a conta da minha barbearia no BARBOS.",
   );
@@ -46,7 +59,9 @@ export default async function CadastrarPage({ searchParams }: PageProps<"/cadast
           <Logo largura={168} />
           <p className="text-muted-foreground">
             {situacao === "pode"
-              ? "Pagamento confirmado. Agora é só criar a conta."
+              ? convite
+                ? `Convite do BARBOS: ${mesesPorExtenso(convite.meses)} de acesso, contados a partir de hoje.`
+                : "Pagamento confirmado. Agora é só criar a conta."
               : "Crie a conta da sua barbearia. Leva um minuto."}
           </p>
         </div>
@@ -55,7 +70,10 @@ export default async function CadastrarPage({ searchParams }: PageProps<"/cadast
           {situacao === "pode" && typeof pedido === "string" ? (
             <>
               <h1 className="text-xl font-semibold">Criar conta</h1>
-              <FormularioCadastro pedido={pedido} />
+              <FormularioCadastro
+                pedido={pedido}
+                convite={convite ? { email: convite.email, nome: convite.nome } : undefined}
+              />
             </>
           ) : situacao === "aguardando" ? (
             <>
@@ -66,14 +84,30 @@ export default async function CadastrarPage({ searchParams }: PageProps<"/cadast
             <>
               <h1 className="text-xl font-semibold">Essa conta já foi criada</h1>
               <p className="text-base text-muted-foreground">
-                Esse pagamento já abriu a conta de uma barbearia. Entre com o
-                e-mail e a senha que você cadastrou.
+                {convite
+                  ? "Esse convite já foi usado."
+                  : "Esse pagamento já abriu a conta de uma barbearia."}{" "}
+                Entre com o e-mail e a senha que você cadastrou.
               </p>
               <Button asChild size="lg" className="w-full">
                 <Link href="/entrar">
                   <LogIn aria-hidden="true" />
                   Entrar
                 </Link>
+              </Button>
+            </>
+          ) : situacao === "recusado" && convite ? (
+            <>
+              <h1 className="text-xl font-semibold">Esse convite foi cancelado</h1>
+              <p className="text-base text-muted-foreground">
+                O link não cria mais conta. Peça um convite novo no WhatsApp, ou
+                escolha um plano no site.
+              </p>
+              <Button asChild size="lg" className="w-full">
+                <a href={PLANOS_NO_SITE}>
+                  <Tag aria-hidden="true" />
+                  Ver os planos
+                </a>
               </Button>
             </>
           ) : situacao === "recusado" ? (

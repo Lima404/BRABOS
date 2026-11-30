@@ -8,7 +8,8 @@
 
 /**
  *   em_dia      pagou, dentro do prazo
- *   liberada    liberada à mão (plano manual), sem vencimento
+ *   liberada    liberada à mão (plano manual): sem vencimento, ou com o prazo
+ *               do convite (0048)
  *   tolerancia  mensalidade vencida, ainda dentro dos 7 dias
  *   bloqueada   sem acesso: o sistema manda para /assinatura
  */
@@ -32,6 +33,40 @@ export type BarbeariaNoPainel = {
   valeAte: string | null;
   situacao: SituacaoPagamento;
 };
+
+/** Um convite que ainda não virou conta (0048). */
+export type ConviteDeBarbearia = {
+  /** O id do pedido: é ele que vai no link de cadastro. */
+  id: string;
+  email: string;
+  nome: string | null;
+  meses: number;
+  /** timestamptz */
+  criadoEm: string;
+};
+
+export const CONVITE_MESES_MAX = 60;
+export const CONVITE_NOME_MAX = 80;
+export const CONVITE_EMAIL_MAX = 254;
+
+/**
+ * Confere a FORMA do e-mail. Serve à tela e à ação: quem manda a mensagem
+ * é o admin, e um endereço torto só seria descoberto quando a barbearia
+ * dissesse que não recebeu.
+ */
+export function emailValido(email: string): boolean {
+  return (
+    email.length <= CONVITE_EMAIL_MAX && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+  );
+}
+
+export function mesesValidos(meses: number): boolean {
+  return Number.isInteger(meses) && meses >= 1 && meses <= CONVITE_MESES_MAX;
+}
+
+export function mesesPorExtenso(meses: number): string {
+  return meses === 1 ? "1 mês" : `${meses} meses`;
+}
 
 export type MovimentoDaBarbearia = {
   barbeariaId: string;
