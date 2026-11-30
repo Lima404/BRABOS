@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Mail, RefreshCw, X } from "lucide-react";
+import { Check, Copy, Mail, RefreshCw, Send, X } from "lucide-react";
 
 import {
   cancelarConvite,
   convidarBarbearia,
   listarConvites,
+  reenviarConvite,
 } from "@/app/(sistema)/admin/acoes";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
@@ -22,40 +23,19 @@ import {
   emailValido,
   mesesPorExtenso,
   mesesValidos,
+  type ConviteCriado,
   type ConviteDeBarbearia,
 } from "@/lib/admin/tipos";
+import { ASSUNTO_DO_CONVITE, mensagemDoConvite } from "@/lib/admin/mensagem-convite";
 import { dadosOuErro } from "@/lib/consulta";
 import { diaDoMomento, sanitizarNome } from "@/lib/formato";
 import { chaves } from "@/lib/query";
 
 /**
- * Convidar barbearia (0048): o Painel Admin cria o convite e a tela entrega
- * a MENSAGEM PRONTA, com o link, para copiar ou abrir no e-mail.
- *
- * O sistema não manda o e-mail: não há serviço de envio no projeto. No dia
- * em que houver, o lugar é a ação `convidarBarbearia`.
+ * Convidar barbearia (0048): o Painel Admin cria o convite e o sistema manda
+ * o e-mail (0049). A mensagem pronta continua na tela: serve para mandar
+ * também no WhatsApp, e é a saída quando o e-mail não sai.
  */
-
-const ASSUNTO = "Convite para o BARBOS";
-
-/**
- * O domínio sai do navegador, como em todo link do sistema (ver `lib/site.ts`).
- * Só é chamada em tela aberta por clique ou dentro do próprio clique: no
- * servidor não há `window`.
- */
-function mensagemDoConvite(c: ConviteDeBarbearia): string {
-  const link = `${window.location.origin}/cadastrar?pedido=${c.id}`;
-  return [
-    c.nome ? `Olá, ${c.nome}!` : "Olá!",
-    "",
-    `Você recebeu um convite para usar o BARBOS, com ${mesesPorExtenso(c.meses)} de acesso liberado.`,
-    "",
-    "Crie a conta da sua barbearia por este link:",
-    link,
-    "",
-    `O convite vale para o e-mail ${c.email}. O prazo começa a contar no dia em que a conta for criada.`,
-  ].join("\n");
-}
 
 function BotoesDaMensagem({ convite }: { convite: ConviteDeBarbearia }) {
   const [copiado, setCopiado] = useState(false);
@@ -63,7 +43,7 @@ function BotoesDaMensagem({ convite }: { convite: ConviteDeBarbearia }) {
 
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(mensagemDoConvite(convite));
+      await navigator.clipboard.writeText(mensagemDoConvite(convite, window.location.origin));
       setCopiado(true);
       window.setTimeout(() => setCopiado(false), 2000);
     } catch (causa) {
@@ -77,8 +57,8 @@ function BotoesDaMensagem({ convite }: { convite: ConviteDeBarbearia }) {
   }
 
   function abrirNoEmail() {
-    const corpo = encodeURIComponent(mensagemDoConvite(convite));
-    window.location.href = `mailto:${encodeURIComponent(convite.email)}?subject=${encodeURIComponent(ASSUNTO)}&body=${corpo}`;
+    const corpo = encodeURIComponent(mensagemDoConvite(convite, window.location.origin));
+    window.location.href = `mailto:${encodeURIComponent(convite.email)}?subject=${encodeURIComponent(ASSUNTO_DO_CONVITE)}&body=${corpo}`;
   }
 
   return (
@@ -98,6 +78,42 @@ function BotoesDaMensagem({ convite }: { convite: ConviteDeBarbearia }) {
   );
 }
 
+/** "Reenviar e-mail", ou "Enviar e-mail" para o que nunca saiu. */
+function BotaoDeEnvio({ convite }: { convite: ConviteDeBarbearia }) {
+  const [pendente, setPendente] = useState(false);
+  const { avisar } = useToast();
+  const clienteQuery = useQueryClient();
+
+  async function enviar() {
+    setPendente(true);
+    try {
+      const resultado = await reenviarConvite(convite.id);
+      if (!resultado.ok) {
+        avisar({ tom: "erro", titulo: "O e-mail não saiu", descricao: resultado.erro });
+        return;
+      }
+      avisar({ tom: "sucesso", titulo: "E-mail enviado", descricao: convite.email });
+      await clienteQuery.invalidateQueries({ queryKey: chaves.admin.convites });
+    } catch (causa) {
+      console.error("[BARBOS] reenviar convite:", causa);
+      avisar({
+        tom: "erro",
+        titulo: "O e-mail não saiu",
+        descricao: "Não consegui falar com o servidor. Recarregue a página e tente de novo.",
+      });
+    } finally {
+      setPendente(false);
+    }
+  }
+
+  return (
+    <Button type="button" variant="outline" onClick={enviar} disabled={pendente}>
+      <Send />
+      {pendente ? "Enviando…" : convite.enviadoEm ? "Reenviar e-mail" : "Enviar e-mail"}
+    </Button>
+  );
+}
+
 type Erros = { email?: string; meses?: string };
 
 export function ConvidarBarbearia({
@@ -113,7 +129,7 @@ export function ConvidarBarbearia({
   const [erros, setErros] = useState<Erros>({});
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, setPendente] = useState(false);
-  const [criado, setCriado] = useState<ConviteDeBarbearia | null>(null);
+  const [criado, setCriado] = useState<ConviteCriado | null>(null);
   const clienteQuery = useQueryClient();
 
   async function convidar(e: React.FormEvent) {
@@ -151,10 +167,18 @@ export function ConvidarBarbearia({
       aoMudarAberto={(v) => {
         if (!v && !pendente) aoFechar();
       }}
-      titulo={criado ? "Convite criado" : "Convidar barbearia"}
+      titulo={
+        criado
+          ? criado.falhaNoEnvio
+            ? "Convite criado"
+            : "Convite enviado"
+          : "Convidar barbearia"
+      }
       descricao={
         criado
-          ? "Falta mandar a mensagem para a barbearia."
+          ? criado.falhaNoEnvio
+            ? "Falta mandar a mensagem para a barbearia."
+            : "A barbearia já pode criar a conta."
           : "Ela cria a conta pelo link, sem passar pelo pagamento."
       }
       rodape={
@@ -168,7 +192,7 @@ export function ConvidarBarbearia({
               Cancelar
             </Button>
             <Button type="submit" form="formulario-convite" size="lg" disabled={pendente}>
-              {pendente ? "Criando…" : "Criar convite"}
+              {pendente ? "Enviando…" : "Enviar convite"}
             </Button>
           </>
         )
@@ -176,14 +200,26 @@ export function ConvidarBarbearia({
     >
       {criado ? (
         <div className="flex flex-col gap-4">
+          {criado.falhaNoEnvio ? (
+            <Alerta tom="aviso" titulo="O e-mail não saiu">
+              {criado.falhaNoEnvio} O convite vale assim mesmo: mande a mensagem
+              abaixo, ou tente o envio de novo em Convites pendentes.
+            </Alerta>
+          ) : (
+            <Alerta tom="sucesso" titulo="E-mail enviado">
+              Foi para <span className="break-all">{criado.convite.email}</span>. Se
+              não aparecer, peça para olhar no spam, ou mande a mensagem abaixo no
+              WhatsApp.
+            </Alerta>
+          )}
           <p
             className="rounded-lg border border-border bg-secondary/40 p-4 text-base break-words whitespace-pre-line"
             aria-label="Mensagem do convite"
           >
-            {mensagemDoConvite(criado)}
+            {mensagemDoConvite(criado.convite, window.location.origin)}
           </p>
           <div className="flex flex-wrap gap-2">
-            <BotoesDaMensagem convite={criado} />
+            <BotoesDaMensagem convite={criado.convite} />
           </div>
         </div>
       ) : (
@@ -302,11 +338,21 @@ export function ConvitesPendentes() {
                   <p className="font-medium break-all">{c.nome ?? c.email}</p>
                   <p className="text-sm break-all text-muted-foreground" data-numero>
                     {c.nome ? `${c.email} · ` : ""}
-                    {mesesPorExtenso(c.meses)} de acesso · criado em{" "}
-                    <time dateTime={c.criadoEm}>{diaDoMomento(c.criadoEm)}</time>
+                    {mesesPorExtenso(c.meses)} de acesso ·{" "}
+                    {c.enviadoEm ? (
+                      <>
+                        e-mail enviado em{" "}
+                        <time dateTime={c.enviadoEm}>{diaDoMomento(c.enviadoEm)}</time>
+                      </>
+                    ) : (
+                      <span className="font-medium text-atendendo">
+                        e-mail não enviado
+                      </span>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <BotaoDeEnvio convite={c} />
                   <BotoesDaMensagem convite={c} />
                   <Button
                     variant="ghost"

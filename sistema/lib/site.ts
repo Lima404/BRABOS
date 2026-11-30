@@ -15,7 +15,8 @@
  * de agendamento já foram mandados por WhatsApp e QR code de loja pode
  * já estar impresso apontando para lá. Papel na parede não se atualiza.
  *
- * Nada no sistema MONTA endereço a partir desta constante: o link que a
+ * Nada no sistema MONTA endereço a partir desta constante, com uma exceção
+ * (o e-mail do convite de barbearia, em `admin/acoes.ts`): o link que a
  * barbearia copia sai de `window.location.origin` e o link do e-mail sai
  * do cabeçalho da requisição. Então quem abrir pelo endereço antigo
  * continua recebendo links do endereço antigo, que funcionam.

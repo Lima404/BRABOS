@@ -115,10 +115,10 @@ redirecionamento é só do apelido sem `www`; o endereço da Vercel passa
 direto.
 
 **Nada no sistema monta endereço a partir da constante `SITE`**
-(`lib/site.ts`). O link que a barbearia copia sai de
+(`lib/site.ts`), menos o e-mail do convite de barbearia (ver 0049). O link que a barbearia copia sai de
 `window.location.origin` e o link do e-mail sai do cabeçalho da
 requisição (`origemDaRequisicao`) — por isso a troca de domínio não
-exigiu mexer em nenhuma tela. `SITE` serve a três coisas só: o
+exigiu mexer em nenhuma tela. `SITE` serve a quatro coisas só: esse e-mail, o
 redirecionamento, o `metadataBase` do layout e, por fora do código, o
 valor de `VAPID_CONTATO`.
 
@@ -1714,15 +1714,26 @@ pagamento (`lib/admin/filtros.ts`). Mora na URL, aplica com `pushState`.
 - **Pendente = pago, sem barbearia e SEM `acesso_ate`.** Só `barbearia_id`
   não basta: apagar a conta o devolve a null, e o convite velho voltaria
   a valer.
-- **O sistema não manda o e-mail.** Não há serviço de envio no projeto: a
-  tela entrega a mensagem pronta (copiar, ou `mailto:`), como no Atreides.
-  Quando houver, o lugar é `convidarBarbearia`.
-- As três funções `admin_*` começam por `sou_admin()`.
+- **O sistema manda o e-mail pelo Resend** (`lib/email/resend.ts`, um
+  `fetch`, sem pacote) — pedido do Gabriel logo depois da 0048. E-mail que
+  não sai NÃO desfaz o convite: o link já vale, a tela diz o motivo e
+  mantém a mensagem pronta (copiar, ou `mailto:`). `convite_enviado_em`
+  (0049) é o que faz o painel mostrar "e-mail não enviado".
+- **O destinatário do reenvio sai do banco**, nunca do navegador, e
+  `mandarConvite` não é exportada: em arquivo `"use server"`, exportar
+  seria abrir um endereço público que manda e-mail para qualquer um.
+- **A chave única do envio** muda a cada envio anotado: clique duplo manda
+  um e-mail só, e o reenvio de amanhã manda outro.
+- **O link do e-mail usa `SITE`**, a única exceção à regra de `lib/site.ts`:
+  mandado do `localhost`, levaria a barbearia para o lugar errado.
+- Configurar: domínio verificado no Resend (registros no DNS da GoDaddy) e
+  `RESEND_API_KEY` na Vercel. Sem a chave, tudo segue à mão.
+- As funções `admin_*` do convite começam por `sou_admin()`.
   `convite_do_cadastro` é aberta, como a `situacao_do_pedido`: o id
   sorteado é a chave.
 
-**A ordem de subir:** 0048 antes do deploy. Só acrescenta. O cadastro novo
-sem ela segue funcionando; o painel avisa que falta a migração.
+**A ordem de subir:** 0048 e 0049 antes do deploy. Só acrescentam. O cadastro novo
+sem a 0048 segue funcionando; o painel avisa que falta a migração.
 
 ### Notificações do sistema
 

@@ -1,5 +1,7 @@
 "use server";
 
+import { unstable_rethrow } from "next/navigation";
+
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { traduzirErro, traduzirExcecao } from "@/lib/admin/erros";
 import {
@@ -8,6 +10,7 @@ import {
   emailValido,
   mesesValidos,
   type BarbeariaNoPainel,
+  type ConviteCriado,
   type ConviteDeBarbearia,
   type MovimentoDaBarbearia,
   type SituacaoPagamento,
@@ -33,6 +36,13 @@ import {
   type TipoDeComunicado,
 } from "@/lib/comunicados/tipos";
 import type { Consulta } from "@/lib/consulta";
+import {
+  ASSUNTO_DO_CONVITE,
+  htmlDoConvite,
+  mensagemDoConvite,
+} from "@/lib/admin/mensagem-convite";
+import { enviarEmail } from "@/lib/email/resend";
+import { SITE } from "@/lib/site";
 import { nomeParaBanco } from "@/lib/formato";
 
 /**
@@ -121,6 +131,7 @@ export async function listarConvites(): Promise<Consulta<ConviteDeBarbearia[]>> 
         nome: texto(l.nome),
         meses: inteiro(l.meses),
         criadoEm: String(l.criado_em),
+        enviadoEm: texto(l.enviado_em),
       })),
     };
   } catch (erro) {
@@ -130,14 +141,16 @@ export async function listarConvites(): Promise<Consulta<ConviteDeBarbearia[]>> 
 
 /**
  * Convida uma barbearia: cria o pedido manual que vira conta só naquele
- * e-mail, com os meses contados do cadastro (0048). Não manda e-mail — a
- * tela mostra a mensagem pronta com o link.
+ * e-mail, com os meses contados do cadastro (0048), e manda o e-mail.
+ *
+ * E-mail que não sai NÃO desfaz o convite: o link já vale, e a tela oferece
+ * a mensagem para mandar à mão ou tentar o envio de novo.
  */
 export async function convidarBarbearia(entrada: {
   email: string;
   nome: string;
   meses: number;
-}): Promise<Consulta<ConviteDeBarbearia>> {
+}): Promise<Consulta<ConviteCriado>> {
   const email = String(entrada?.email ?? "").trim().toLowerCase();
   const nome = nomeParaBanco(String(entrada?.nome ?? ""));
   const meses = Number(entrada?.meses);
@@ -176,17 +189,77 @@ export async function convidarBarbearia(entrada: {
 
     return {
       ok: true,
-      dados: {
+      dados: await mandarConvite({
         id: String(data),
         email,
         nome: nome || null,
         meses,
         criadoEm: new Date().toISOString(),
-      },
+        enviadoEm: null,
+      }),
     };
   } catch (erro) {
     return { ok: false, erro: traduzirExcecao("admin_convidar_barbearia", erro) };
   }
+}
+
+/**
+ * Manda o e-mail de um convite que JÁ existe no banco, e anota que saiu.
+ *
+ * Não é exportada: exportada viraria endereço público, e quem chamasse
+ * escolheria o destinatário. Só a chamam as duas ações daqui, depois que o
+ * banco confirmou que é a conta admin.
+ *
+ * O link usa `SITE`, e não o endereço da requisição: este e-mail vai para
+ * fora e fica guardado, e mandado do `localhost` ou do endereço da Vercel
+ * levaria a barbearia para o lugar errado.
+ */
+async function mandarConvite(convite: ConviteDeBarbearia): Promise<ConviteCriado> {
+  const envio = await enviarEmail({
+    para: convite.email,
+    assunto: ASSUNTO_DO_CONVITE,
+    texto: mensagemDoConvite(convite, SITE),
+    html: htmlDoConvite(convite, SITE),
+    // Muda a cada envio anotado: dois cliques no mesmo reenvio mandam um
+    // e-mail só, e o reenvio de amanhã manda outro.
+    chaveUnica: `convite/${convite.id}/${convite.enviadoEm ? Date.parse(convite.enviadoEm) : "primeiro"}`,
+  });
+  if (!envio.ok) return { convite, falhaNoEnvio: envio.erro };
+
+  try {
+    const supabase = await criarClienteServidor();
+    const { error } = await supabase.rpc("admin_marcar_convite_enviado", {
+      p_id: convite.id,
+    });
+    // O e-mail já saiu. Sem a anotação o painel diz "não enviado", e o
+    // reenvio cai na mesma chave única: ninguém recebe duas vezes.
+    if (error) console.error("[BARBOS] anotar envio do convite:", error.message);
+  } catch (erro) {
+    unstable_rethrow(erro);
+    console.error("[BARBOS] anotar envio do convite:", erro);
+  }
+  return {
+    convite: { ...convite, enviadoEm: new Date().toISOString() },
+    falhaNoEnvio: null,
+  };
+}
+
+/** Manda de novo o e-mail de um convite pendente. */
+export async function reenviarConvite(id: string): Promise<Resultado> {
+  if (!UUID.test(id)) {
+    return { ok: false, erro: "Convite não encontrado. Recarregue a página." };
+  }
+  // O destinatário sai do BANCO, nunca de quem chamou. E é esta leitura que
+  // barra quem não é admin (42501).
+  const lista = await listarConvites();
+  if (!lista.ok) return lista;
+  const convite = lista.dados.find((c) => c.id === id);
+  if (!convite) {
+    return { ok: false, erro: "Esse convite já foi usado ou cancelado. Recarregue a página." };
+  }
+
+  const { falhaNoEnvio } = await mandarConvite(convite);
+  return falhaNoEnvio ? { ok: false, erro: falhaNoEnvio } : { ok: true };
 }
 
 /** Cancela um convite pendente: o link deixa de abrir o cadastro. */

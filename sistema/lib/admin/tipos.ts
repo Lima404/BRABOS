@@ -43,6 +43,15 @@ export type ConviteDeBarbearia = {
   meses: number;
   /** timestamptz */
   criadoEm: string;
+  /** timestamptz do último e-mail que saiu. `null` = nunca saiu (0049). */
+  enviadoEm: string | null;
+};
+
+/** O convite criado e o que houve com o e-mail dele: um não depende do outro. */
+export type ConviteCriado = {
+  convite: ConviteDeBarbearia;
+  /** `null` = o e-mail saiu. */
+  falhaNoEnvio: string | null;
 };
 
 export const CONVITE_MESES_MAX = 60;
