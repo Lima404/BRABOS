@@ -10,9 +10,15 @@ import {
   buscarClienteDaAgenda,
   criarAgendamento,
   excluirAgendamento,
+  soltarHorarioFixo,
   type DadosAgendamento,
   type Resultado,
 } from "@/app/(sistema)/agenda/acoes";
+import {
+  BlocoHorarioFixo,
+  useConferenciaDoFixo,
+  type RascunhoDoFixo,
+} from "@/components/agenda/bloco-horario-fixo";
 import { ConsumoDoAtendimento } from "@/components/agenda/consumo-do-atendimento";
 import {
   FormularioAgendamento,
@@ -48,6 +54,7 @@ import type { Barbeiro } from "@/lib/barbearia/tipos";
 import { descricaoDoPasso } from "@/lib/agenda/tipos";
 import {
   agoraNaBarbearia,
+  dataISO,
   diaComSemana,
   digitosDoTelefone,
   ehHoje,
@@ -55,6 +62,7 @@ import {
   moeda,
   sanitizarNome,
 } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 /**
  * Modal de novo agendamento em duas colunas (referência tipo CRM/Outlook):
@@ -114,6 +122,12 @@ export function DialogoNovoAgendamento({
       folgas={folgas}
     />
   );
+}
+
+/** AAAA-MM-DD do dia seguinte, no calendário. */
+function diaSeguinte(data: string): string {
+  const [a, m, d] = data.split("-").map(Number);
+  return dataISO(new Date(a, m - 1, d + 1));
 }
 
 function Conteudo({
@@ -196,6 +210,12 @@ function Conteudo({
   });
   const [observacao, setObservacao] = useState(emEdicao?.observacao ?? "");
   const [erro, setErro] = useState<string | null>(null);
+  const [fixo, setFixo] = useState<RascunhoDoFixo>({
+    fixar: false,
+    intervalo: emEdicao?.fixo?.intervaloSemanas ?? 1,
+    alcance: "este",
+  });
+  const jaEhFixo = Boolean(emEdicao?.fixo);
   // Excluir é irreversível e mora ao lado de um "Cancelar" que significa
   // outra coisa. Dois toques, com o aviso no meio.
   const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
@@ -270,10 +290,11 @@ function Conteudo({
     // mostrando a unidade que acabou de sair da prateleira.
     clienteQuery.invalidateQueries({ queryKey: chaves.estoque.todas });
     aoMudarAberto(false);
+    const quando = `${clienteNome.trim()} · ${data.split("-").reverse().join("/")} às ${horario}`;
     avisar({
-      tom: "sucesso",
+      tom: resultado.alerta ? "aviso" : "sucesso",
       titulo: emEdicao ? "Agendamento atualizado" : "Agendamento marcado",
-      descricao: `${clienteNome.trim()} · ${data.split("-").reverse().join("/")} às ${horario}`,
+      descricao: resultado.aviso ? `${quando}. ${resultado.aviso}` : quando,
     });
   }
 
@@ -306,14 +327,15 @@ function Conteudo({
         };
       }
 
-      return consumo;
+      return salvo.aviso ? salvo : consumo;
     },
     onSuccess: aoEscrever,
     onError: semRede,
   });
 
   const apagar = useMutation({
-    mutationFn: () => excluirAgendamento(emEdicao!.id),
+    mutationFn: (eOsProximos: boolean) =>
+      excluirAgendamento(emEdicao!.id, eOsProximos),
     onSuccess: (resultado) => {
       if (!resultado.ok) {
         setErro(resultado.erro);
@@ -342,6 +364,41 @@ function Conteudo({
     onError: semRede,
   });
 
+  const soltar = useMutation({
+    // "Soltar" vale do dia SEGUINTE ao que a regra pediu: este fica.
+    mutationFn: () =>
+      soltarHorarioFixo(
+        emEdicao!.fixo!.id,
+        diaSeguinte(emEdicao!.fixo!.dataOriginal),
+      ),
+    onSuccess: (resultado) => {
+      if (!resultado.ok) {
+        setErro(resultado.erro);
+        return;
+      }
+      clienteQuery.invalidateQueries({ queryKey: chaves.agenda.todas });
+      aoMudarAberto(false);
+      avisar({
+        tom: "sucesso",
+        titulo: "Horário solto",
+        descricao: `${emEdicao!.clienteNome} · ${emEdicao!.horario}. ${resultado.aviso ?? ""}`,
+      });
+    },
+    onError: semRede,
+  });
+
+  const temTelefone = digitosDoTelefone(clienteTelefone).length >= 10;
+  const valeRegra = jaEhFixo ? fixo.alcance === "proximos" : fixo.fixar;
+  const conferencia = useConferenciaDoFixo({
+    ligada: aberto && valeRegra,
+    barbeiroId,
+    servicoId,
+    data,
+    horario,
+    intervalo: fixo.intervalo,
+    agendamentoId: emEdicao?.id,
+  });
+
   function tentarSalvar(dados: DadosAgendamento) {
     // Na ordem dos campos: o telefone é o primeiro (0042). Aqui na agenda
     // ele é OPCIONAL (0047): o avulso que chegou na porta nem sempre deixa
@@ -358,6 +415,10 @@ function Conteudo({
     }
     if (!dados.barbeiroId) {
       setErro("Selecione um barbeiro.");
+      return;
+    }
+    if (valeRegra && digitos.length === 0) {
+      setErro("Para fixar o horário, informe o telefone do cliente.");
       return;
     }
     if (!dados.servicoId) {
@@ -445,8 +506,20 @@ function Conteudo({
       return;
     }
 
+    // O banco recusa igual; aqui a pessoa lê antes de o dia ser gravado.
+    if (valeRegra && conferencia.data && !conferencia.data.abre) {
+      setErro(
+        "A barbearia não atende nesse dia da semana e horário, então não dá para fixar. Escolha outro, ou ajuste em Configurar agenda.",
+      );
+      return;
+    }
+
     setErro(null);
-    gravar.mutate(dados);
+    gravar.mutate({
+      ...dados,
+      fixar: !jaEhFixo && fixo.fixar ? fixo.intervalo : undefined,
+      proximos: jaEhFixo && fixo.alcance === "proximos" ? fixo.intervalo : undefined,
+    });
   }
 
   const semServico = servicos.length === 0;
@@ -504,7 +577,13 @@ function Conteudo({
           >
             {gravar.isPending ? <Loader2 className="animate-spin" /> : null}
             <CalendarPlus />
-            {emEdicao ? "Salvar" : "Agendar"}
+            {!jaEhFixo && fixo.fixar
+              ? emEdicao
+                ? "Salvar e fixar"
+                : "Agendar e fixar"
+              : emEdicao
+                ? "Salvar"
+                : "Agendar"}
           </Button>
         </>
       }
@@ -554,6 +633,24 @@ function Conteudo({
               </Alerta>
             </div>
           ) : null}
+
+          {/* Só aqui, na agenda: o link público usa o mesmo formulário, e o
+              bloco fica fora dele de propósito. */}
+          <div className="mt-5">
+            <BlocoHorarioFixo
+              jaEhFixo={jaEhFixo}
+              rascunho={fixo}
+              aoMudar={setFixo}
+              data={data}
+              horario={horario}
+              barbeiro={barbeiros.find((b) => b.id === barbeiroId)?.nome ?? ""}
+              temTelefone={temTelefone}
+              conferencia={conferencia}
+              soltando={soltar.isPending}
+              desabilitado={gravar.isPending || apagar.isPending}
+              aoSoltar={() => soltar.mutate()}
+            />
+          </div>
 
           {/* Fora do <form>: os botões de quantidade são do rascunho, e
               dentro do formulário eles disputariam o Enter com o Salvar. */}
@@ -610,25 +707,43 @@ function Conteudo({
                     </div>
                   </Alerta>
 
-                  <div className="flex flex-col gap-2 sm:flex-row">
+                  {/* Três botões não cabem na linha: no horário fixo, um por linha. */}
+                  <div
+                    className={cn(
+                      "flex flex-col gap-2",
+                      !jaEhFixo && "sm:flex-row",
+                    )}
+                  >
                     <Button
                       type="button"
                       variant="destructive"
-                      className="sm:flex-1"
+                      className={jaEhFixo ? undefined : "sm:flex-1"}
                       disabled={apagar.isPending}
-                      onClick={() => apagar.mutate()}
+                      onClick={() => apagar.mutate(false)}
                     >
                       {apagar.isPending ? (
                         <Loader2 className="animate-spin" />
                       ) : (
                         <Trash2 />
                       )}
-                      Excluir mesmo assim
+                      {jaEhFixo ? "Excluir só este dia" : "Excluir mesmo assim"}
                     </Button>
+                    {jaEhFixo ? (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        className={jaEhFixo ? undefined : "sm:flex-1"}
+                        disabled={apagar.isPending}
+                        onClick={() => apagar.mutate(true)}
+                      >
+                        <Trash2 />
+                        Excluir este e os próximos
+                      </Button>
+                    ) : null}
                     <Button
                       type="button"
                       variant="outline"
-                      className="sm:flex-1"
+                      className={jaEhFixo ? undefined : "sm:flex-1"}
                       disabled={apagar.isPending}
                       onClick={() => setConfirmandoExclusao(false)}
                     >

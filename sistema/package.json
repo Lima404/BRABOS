@@ -12,7 +12,8 @@
     "css:fullcalendar": "node scripts/extrair-css-fullcalendar.mjs",
     "predev": "npm run css:fullcalendar",
     "prebuild": "npm run css:fullcalendar",
-    "teste:conta": "node scripts/conta-de-teste.mjs"
+    "teste:conta": "node scripts/conta-de-teste.mjs",
+    "patch:publicar": "node scripts/publicar-patch-note.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",

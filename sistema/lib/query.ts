@@ -81,6 +81,11 @@ export const chaves = {
      */
     comanda: (agendamentoId: string) =>
       ["agenda", "comanda", agendamentoId] as const,
+    /** As regras de horário fixo (0051), em Configurar agenda. */
+    fixos: ["agenda", "fixos"] as const,
+    /** A conferência das datas antes de salvar: muda a cada campo. */
+    conferenciaDoFixo: (chave: string) =>
+      ["agenda", "fixos", "conferencia", chave] as const,
   },
   /** Tela publica de agendamento — cache por barbearia e dia. */
   agendarPublico: {

@@ -1,0 +1,35 @@
+{
+  "versao": "1.0.2",
+  "titulo": "Horário fixo: a vaga do cliente, guardada toda semana",
+  "texto": "Agora dá para **fixar o horário de um cliente** direto na agenda. Aquele que vem toda quinta às 18h não precisa mais ser marcado de novo: você fixa uma vez e o sistema reserva os próximos dias sozinho.",
+  "secoes": [
+    {
+      "titulo": "Agendamento",
+      "texto": "### Fixar um horário\n\nAo marcar ou editar um agendamento, marque **Fixar este horário** e escolha de quanto em quanto tempo ele se repete:\n\n- toda semana\n- a cada 2 semanas\n- a cada 3 semanas\n- a cada 4 semanas\n\nAntes de salvar, o sistema mostra quantas datas vai marcar e **avisa quais vai pular**, como folgas e horários já ocupados.\n\nOs próximos 4 meses ficam reservados, e as datas novas entram sozinhas. Quem marca pelo link vê o horário como ocupado.\n\nPara fixar, o cliente precisa ter **telefone** no agendamento.",
+      "fotos": ["1-fixar.png", "2-repetir.png"],
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    },
+    {
+      "titulo": "Agenda",
+      "texto": "### Fácil de reconhecer\n\nO horário fixo aparece com o selo **Fixo** no dia e com o ícone de repetição no calendário.\n\nNo resto, é um agendamento como os outros: você conclui, lança consumo e edita do mesmo jeito. Ele só entra no caixa quando for concluído.",
+      "fotos": ["3-agenda.png", "7-celular.png"],
+      "link": "/agenda",
+      "link_rotulo": "Ver no calendário"
+    },
+    {
+      "titulo": "Mudar ou desmarcar",
+      "texto": "### Só este dia, ou daqui em diante\n\nAo **editar** um horário fixo, escolha onde a mudança vale:\n\n- **Salvar só este dia:** os outros continuam como estão.\n- **Salvar este e os próximos:** vale daqui em diante.\n\nAo **excluir**, a escolha é a mesma. O cliente vai viajar numa semana? Exclua só aquele dia, e ele não volta.\n\nPara liberar a vaga de vez, use **Soltar horário**. O que já foi atendido continua no histórico.",
+      "fotos": ["4-editar.png", "5-excluir.png"],
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    },
+    {
+      "titulo": "Nova ferramenta",
+      "texto": "### Lista de horários fixos\n\nEm **Configurar agenda**, o botão **Horários fixos** mostra quem tem vaga reservada, a próxima data e as datas que ficaram de fora, com o motivo.\n\n- Desmarcou uma folga? As datas puladas por ela voltam.\n- Mudou o preço do serviço? As próximas datas fixas acompanham.\n- Barbeiro ou serviço desativado? O horário aparece como **Precisa de atenção**.",
+      "fotos": ["6-lista.png"],
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    }
+  ]
+}

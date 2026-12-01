@@ -111,6 +111,10 @@ begin
     -- 3. agendamentos (referenciam servicos e barbeiros com restrict)
     delete from public.agendamentos where barbearia_id = v_alvo.id;
 
+    -- 3b. as regras de horário fixo (0051): apontam para barbeiros,
+    --     servicos e clientes, então saem antes deles
+    delete from public.horarios_fixos where barbearia_id = v_alvo.id;
+
     -- 4. o resto dos filhos diretos
     delete from public.produtos            where barbearia_id = v_alvo.id;
     delete from public.servicos            where barbearia_id = v_alvo.id;

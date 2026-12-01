@@ -1,14 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import {
-  AlertTriangle,
-  CalendarPlus,
-  Check,
-  ChevronDown,
-  Clock,
-  Pencil,
-} from "lucide-react";
+import { AlertTriangle, CalendarPlus, Check, ChevronDown, Clock, Pencil, Repeat } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -263,6 +256,13 @@ function ItemDoDia({
             ) : null}
             {estado.rotulo}
           </span>
+
+          {a.fixo ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold">
+              <Repeat className="size-3" aria-hidden="true" />
+              Fixo
+            </span>
+          ) : null}
 
           <span data-numero className="ml-auto text-sm text-muted-foreground">
             {moeda(a.precoCentavos)}

@@ -10,7 +10,17 @@ import {
   LIMITES_VALIDOS,
   type Convite,
 } from "@/lib/convites/tipos";
+import {
+  ehIntervaloDoFixo,
+  resumoDoFixo,
+  type ConferenciaDoFixo,
+  type HorarioFixo,
+  type IntervaloDoFixo,
+  type PuloDoFixo,
+} from "@/lib/agenda/horario-fixo";
+import { listarHorariosFixos } from "@/lib/agenda/repositorio";
 import { telefoneCompleto, type ClienteDoTelefone } from "@/lib/clientes/tipos";
+import type { Consulta } from "@/lib/consulta";
 import {
   digitosDoTelefone,
   nomeDeItemParaBanco,
@@ -48,7 +58,8 @@ import {
  * que a agenda mostra em toast em vez de só no rodapé do formulário.
  */
 export type Resultado =
-  | { ok: true; aviso?: string }
+  /** `alerta`: gravou, mas uma parte não. O aviso vira alerta na tela. */
+  | { ok: true; aviso?: string; alerta?: boolean }
   | { ok: false; erro: string; motivo?: "conflito" };
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -371,6 +382,14 @@ export async function desmarcarFolga(data: string): Promise<Resultado> {
 
     if (error) return traduzir("desmarcar folga", error);
 
+    // O dia abriu: as datas de horário fixo que a folga tinha pulado voltam
+    // já, e não só na rotina da noite. Falhar aqui não desfaz a folga
+    // desmarcada — a rotina cria depois.
+    const { error: erroDosFixos } = await supabase.rpc("refazer_horarios_fixos");
+    if (erroDosFixos && erroDosFixos.code !== "PGRST202") {
+      console.error("[BARBOS] refazer horarios fixos:", erroDosFixos.message);
+    }
+
     revalidatePath("/agenda");
     return { ok: true };
   });
@@ -545,6 +564,10 @@ export type DadosAgendamento = {
   /** HH:MM */
   horario: string;
   observacao?: string;
+  /** Ao MARCAR: presente = fixa o horário depois de gravar (0051). */
+  fixar?: IntervaloDoFixo;
+  /** Ao EDITAR um horário fixo: presente = vale para este e os próximos. */
+  proximos?: IntervaloDoFixo;
 };
 
 /**
@@ -711,7 +734,153 @@ function validarAgendamento(d: DadosAgendamento): string | null {
   if (d.observacao && d.observacao.length > 500) {
     return "A observação está longa demais.";
   }
+
+  for (const intervalo of [d.fixar, d.proximos]) {
+    if (intervalo === undefined) continue;
+    if (!ehIntervaloDoFixo(intervalo)) {
+      return "Escolha de quantas em quantas semanas o horário se repete.";
+    }
+    // A rotina da noite cria as datas sem sessão, e o banco só aceita
+    // agendamento sem cliente de quem tem (0047).
+    if (digitos.length === 0) {
+      return "Para fixar o horário, informe o telefone do cliente.";
+    }
+  }
   return null;
+}
+
+// ============================================================
+// Horário fixo (0051)
+// ============================================================
+
+type RespostaDoFixo = {
+  ok?: boolean;
+  erro?: string;
+  datas?: number;
+  pulos?: PuloDoFixo[];
+  liberadas?: number;
+} | null;
+
+/** As RPCs do fixo respondem todas do mesmo jeito. */
+async function chamarFixo(
+  supabase: Awaited<ReturnType<typeof criarClienteServidor>>,
+  funcao: string,
+  argumentos: Record<string, unknown>,
+): Promise<{ ok: true; resposta: NonNullable<RespostaDoFixo> } | { ok: false; erro: string }> {
+  const { data, error } = await supabase.rpc(funcao, argumentos);
+  if (error) {
+    console.error(`[BARBOS] ${funcao}:`, error.code ?? "", error.message);
+    return {
+      ok: false,
+      erro:
+        error.code === "PGRST202"
+          ? "O horário fixo ainda não está ligado no banco. Rode a migração 0051."
+          : "Não consegui salvar o horário fixo. Tente de novo.",
+    };
+  }
+  const resposta = data as RespostaDoFixo;
+  if (!resposta?.ok) {
+    return { ok: false, erro: resposta?.erro ?? "Não consegui salvar o horário fixo." };
+  }
+  return { ok: true, resposta };
+}
+
+/** Fixa um agendamento já gravado. O mesmo ao marcar e ao editar. */
+async function fixar(
+  supabase: Awaited<ReturnType<typeof criarClienteServidor>>,
+  id: string,
+  intervalo: IntervaloDoFixo,
+): Promise<Resultado> {
+  const r = await chamarFixo(supabase, "fixar_horario", {
+    p_agendamento: id,
+    p_intervalo: intervalo,
+  });
+  // O agendamento JÁ está gravado: dizer "não consegui salvar" faria a
+  // pessoa marcar de novo em cima dele mesmo.
+  if (!r.ok) {
+    return { ok: true, aviso: `O horário foi salvo, mas não ficou fixo: ${r.erro}`, alerta: true };
+  }
+  return {
+    ok: true,
+    aviso: `Horário fixo: ${resumoDoFixo(r.resposta.datas ?? 0, r.resposta.pulos ?? [])}`,
+  };
+}
+
+/** Quantas datas, e quais seriam puladas. Só lê. */
+export async function conferirHorarioFixo(entrada: {
+  barbeiroId: string;
+  servicoId: string;
+  data: string;
+  horario: string;
+  intervalo: IntervaloDoFixo;
+  agendamentoId?: string;
+}): Promise<Consulta<ConferenciaDoFixo>> {
+  return protegido("conferir horario fixo", async () => {
+    if (
+      !entrada.barbeiroId ||
+      !entrada.servicoId ||
+      !DATA.test(entrada.data) ||
+      !HORA.test(entrada.horario) ||
+      !ehIntervaloDoFixo(entrada.intervalo)
+    ) {
+      return { ok: false as const, erro: "Escolha barbeiro, serviço, data e horário." };
+    }
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("conferir_horario_fixo", {
+      p_barbeiro: entrada.barbeiroId,
+      p_servico: entrada.servicoId,
+      p_inicio: entrada.data,
+      p_horario: entrada.horario,
+      p_intervalo: entrada.intervalo,
+      p_agendamento: entrada.agendamentoId ?? null,
+    });
+    if (error) {
+      console.error("[BARBOS] conferir horario fixo:", error.code ?? "", error.message);
+      return {
+        ok: false as const,
+        erro:
+          error.code === "PGRST202"
+            ? "O horário fixo ainda não está ligado no banco. Rode a migração 0051."
+            : "Não consegui conferir as datas agora.",
+      };
+    }
+    return { ok: true as const, dados: data as ConferenciaDoFixo };
+  });
+}
+
+export async function listarFixosDaAgenda(): Promise<Consulta<HorarioFixo[]>> {
+  return protegido("listar horarios fixos", async () => {
+    try {
+      return { ok: true as const, dados: await listarHorariosFixos() };
+    } catch (erro) {
+      return { ok: false as const, erro: (erro as Error).message };
+    }
+  });
+}
+
+/** Solta a regra de `aPartirDe` em diante. O que veio antes fica. */
+export async function soltarHorarioFixo(
+  fixoId: string,
+  aPartirDe: string,
+): Promise<Resultado> {
+  return protegido("soltar horario fixo", async () => {
+    if (!fixoId || !DATA.test(aPartirDe)) {
+      return { ok: false, erro: "Horário fixo não informado." };
+    }
+    const supabase = await criarClienteServidor();
+    const r = await chamarFixo(supabase, "soltar_horario_fixo", {
+      p_fixo: fixoId,
+      p_de: aPartirDe,
+    });
+    if (!r.ok) return r;
+
+    const n = r.resposta.liberadas ?? 0;
+    revalidatePath("/agenda");
+    return {
+      ok: true,
+      aviso: n === 1 ? "1 data ficou livre." : `${n} datas ficaram livres.`,
+    };
+  });
 }
 
 /**
@@ -813,7 +982,7 @@ export async function criarAgendamento(
     const quem = await quemSentaNaCadeira(supabase, d);
     if (!quem.ok) return quem;
 
-    const { error } = await supabase.from("agendamentos").insert({
+    const { data: gravado, error } = await supabase.from("agendamentos").insert({
       barbearia_id: user.id,
       // Nome e telefone moram no cadastro do cliente, guardados uma vez;
       // `nome_atendido` só quando quem senta não é o dono do telefone.
@@ -828,7 +997,7 @@ export async function criarAgendamento(
       // de sobreposição (0006) usa pra calcular o intervalo ocupado.
       duracao_min: servico.duracao_min,
       observacao: observacao && observacao.length > 0 ? observacao : null,
-    });
+    }).select("id").single();
 
     if (error) {
       // O gatilho da 0043 sem o ajuste da 0047: marcar sem telefone ainda
@@ -861,6 +1030,12 @@ export async function criarAgendamento(
         conflito:
           "Já tem alguém marcado nesse intervalo. Escolha outro horário.",
       });
+    }
+
+    if (d.fixar) {
+      const fixado = await fixar(supabase, gravado.id as string, d.fixar);
+      revalidatePath("/agenda");
+      return fixado;
     }
 
     revalidatePath("/agenda");
@@ -971,6 +1146,30 @@ export async function atualizarAgendamento(
         conflito:
           "Já tem alguém marcado nesse intervalo. Escolha outro horário.",
       });
+    }
+
+    // O dia já está salvo. A regra vem depois, numa operação só do banco.
+    if (d.proximos) {
+      const r = await chamarFixo(supabase, "alterar_horario_fixo", {
+        p_agendamento: id,
+        p_intervalo: d.proximos,
+      });
+      revalidatePath("/agenda");
+      return r.ok
+        ? {
+            ok: true,
+            aviso: `Este e os próximos: ${resumoDoFixo(r.resposta.datas ?? 0, r.resposta.pulos ?? [])}`,
+          }
+        : {
+            ok: true,
+            aviso: `Este dia foi salvo, mas os próximos não mudaram: ${r.erro}`,
+            alerta: true,
+          };
+    }
+    if (d.fixar) {
+      const fixado = await fixar(supabase, id, d.fixar);
+      revalidatePath("/agenda");
+      return fixado;
     }
 
     revalidatePath("/agenda");
@@ -1084,21 +1283,26 @@ export async function mudarEstadoDeVariosAgendamentos(
  * e `vendas.agendamento_id` órfão é indistinguível de compra avulsa — a
  * receita voltaria sozinha ao caixa, que era o bug.
  */
-export async function excluirAgendamento(id: string): Promise<Resultado> {
+export async function excluirAgendamento(
+  id: string,
+  /** Horário fixo (0051): apaga este dia e solta os próximos. */
+  eOsProximos = false,
+): Promise<Resultado> {
   return protegido("excluir agendamento", async () => {
     if (!id) return { ok: false, erro: "Agendamento não informado." };
 
     const supabase = await criarClienteServidor();
 
-    const { data, error } = await supabase.rpc("excluir_agendamento", {
-      p_id: id,
-    });
+    const { data, error } = await supabase.rpc(
+      eOsProximos ? "excluir_agendamento_e_proximos" : "excluir_agendamento",
+      { p_id: id },
+    );
 
     if (error) {
       if (error.message?.includes("excluir_agendamento")) {
         return {
           ok: false,
-          erro: "A exclusão de agendamento ainda não está ligada no banco. Rode a migração 0026.",
+          erro: `A exclusão de agendamento ainda não está ligada no banco. Rode a migração ${eOsProximos ? "0051" : "0026"}.`,
         };
       }
 
@@ -1109,6 +1313,7 @@ export async function excluirAgendamento(id: string): Promise<Resultado> {
       ok?: boolean;
       erro?: string;
       unidadesDevolvidas?: number;
+      liberadas?: number;
     } | null;
 
     if (!resposta?.ok) {
@@ -1122,9 +1327,14 @@ export async function excluirAgendamento(id: string): Promise<Resultado> {
     return {
       ok: true,
       aviso:
-        (resposta.unidadesDevolvidas ?? 0) > 0
-          ? `${resposta.unidadesDevolvidas} un. voltaram para o estoque.`
-          : undefined,
+        [
+          eOsProximos ? `${(resposta.liberadas ?? 0) + 1} datas ficaram livres.` : "",
+          (resposta.unidadesDevolvidas ?? 0) > 0
+            ? `${resposta.unidadesDevolvidas} un. voltaram para o estoque.`
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined,
     };
   });
 }

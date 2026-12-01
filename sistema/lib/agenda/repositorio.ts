@@ -13,6 +13,11 @@ import {
   type ItemDaComanda,
   type Servico,
 } from "@/lib/agenda/tipos";
+import {
+  ehIntervaloDoFixo,
+  type HorarioFixo,
+  type PuloDoFixo,
+} from "@/lib/agenda/horario-fixo";
 import { mascararTelefone } from "@/lib/formato";
 
 /**
@@ -213,6 +218,9 @@ type LinhaAgendamento = {
   preco_centavos: number | null;
   duracao_min: number | null;
   barbeiro_id: string | null;
+  /** 0051. Ausentes num banco sem ela. */
+  data_original?: string | null;
+  fixo?: { id: string; intervalo_semanas: number; fim: string | null } | null;
   servico: {
     id: string;
     nome: string;
@@ -229,23 +237,47 @@ function ultimoDia(mes: string): string {
   return `${mes}-${String(dia).padStart(2, "0")}`;
 }
 
+const CAMPOS_DO_AGENDAMENTO =
+  "id, cliente_nome, nome_atendido, cliente:clientes(nome, telefone)," +
+  " data, horario, estado, observacao, preco_centavos, duracao_min, barbeiro_id," +
+  " servico:servicos(id, nome, cor, duracao_min, preco_centavos)";
+
+/** O vínculo com a regra do horário fixo (0051). */
+const CAMPOS_DO_FIXO =
+  ", data_original, fixo:horarios_fixos(id, intervalo_semanas, fim)";
+
+/** Só a regra VIGENTE faz a data aparecer como fixa. */
+function fixoDaLinha(l: LinhaAgendamento): Agendamento["fixo"] {
+  if (!l.fixo || l.fixo.fim !== null || !l.data_original) return undefined;
+  if (!ehIntervaloDoFixo(l.fixo.intervalo_semanas)) return undefined;
+  return {
+    id: l.fixo.id,
+    intervaloSemanas: l.fixo.intervalo_semanas,
+    dataOriginal: l.data_original,
+  };
+}
+
 /** `mes` no formato AAAA-MM. */
 export async function listarAgendamentosDoMes(
   mes: string,
 ): Promise<Agendamento[]> {
   const supabase = await criarClienteServidor();
 
-  const { data, error } = await supabase
-    .from("agendamentos")
-    .select(
-      "id, cliente_nome, nome_atendido, cliente:clientes(nome, telefone)," +
-        " data, horario, estado, observacao, preco_centavos, duracao_min, barbeiro_id," +
-        " servico:servicos(id, nome, cor, duracao_min, preco_centavos)",
-    )
-    .gte("data", `${mes}-01`)
-    .lte("data", ultimoDia(mes))
-    .order("data", { ascending: true })
-    .order("horario", { ascending: true });
+  const ler = (extra: string) =>
+    supabase
+      .from("agendamentos")
+      .select(CAMPOS_DO_AGENDAMENTO + extra)
+      .gte("data", `${mes}-01`)
+      .lte("data", ultimoDia(mes))
+      .order("data", { ascending: true })
+      .order("horario", { ascending: true });
+
+  let { data, error } = await ler(CAMPOS_DO_FIXO);
+
+  // Banco sem a 0051: a agenda abre igual, só não sabe o que é fixo.
+  if (error && /data_original|horarios_fixos/.test(error.message)) {
+    ({ data, error } = await ler(""));
+  }
 
   if (error) {
     // Coluna barbeiro_id só existe depois da 0015 — tenta sem ela.
@@ -299,7 +331,51 @@ export async function listarAgendamentosDoMes(
       // atual do serviço. Remendo de migração, não caminho normal.
       duracaoMin: l.duracao_min ?? l.servico.duracao_min,
       observacao: l.observacao ?? undefined,
+      fixo: fixoDaLinha(l),
     }));
+}
+
+// ============================================================
+// Horários fixos (0051)
+// ============================================================
+
+/** As regras vigentes da barbearia, na ordem da semana. */
+export async function listarHorariosFixos(): Promise<HorarioFixo[]> {
+  const supabase = await criarClienteServidor();
+  const { data, error } = await supabase.rpc("meus_horarios_fixos");
+
+  if (error) {
+    console.error("[BARBOS] erro ao ler horarios fixos:", error.code ?? "", error.message);
+    throw new Error(
+      error.code === "PGRST202"
+        ? "O horário fixo ainda não está ligado no banco. Rode a migração 0051."
+        : "Não consegui carregar os horários fixos. Tente de novo.",
+    );
+  }
+
+  return ((data ?? []) as {
+    id: string;
+    cliente: string;
+    barbeiro: string;
+    servico: string;
+    inicio: string;
+    horario: string;
+    intervalo_semanas: number;
+    proxima: string | null;
+    pausado: boolean;
+    pulos: PuloDoFixo[];
+  }[]).map((l) => ({
+    id: l.id,
+    cliente: l.cliente,
+    barbeiro: l.barbeiro,
+    servico: l.servico,
+    inicio: l.inicio,
+    horario: l.horario,
+    intervaloSemanas: ehIntervaloDoFixo(l.intervalo_semanas) ? l.intervalo_semanas : 1,
+    proxima: l.proxima,
+    pausado: l.pausado,
+    pulos: l.pulos ?? [],
+  }));
 }
 
 async function listarAgendamentosDoMesSemBarbeiro(

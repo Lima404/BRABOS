@@ -1,3 +1,5 @@
+import type { FixoDoAgendamento } from "@/lib/agenda/horario-fixo";
+
 /**
  * Domínio da agenda.
  *
@@ -309,6 +311,8 @@ export type Agendamento = {
    */
   duracaoMin: number;
   observacao?: string;
+  /** Presente = esta data vem de um horário fixo vigente (0051). */
+  fixo?: FixoDoAgendamento;
 };
 
 // ============================================================

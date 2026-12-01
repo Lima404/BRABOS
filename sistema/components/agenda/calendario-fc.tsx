@@ -6,6 +6,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import ptBr from "@fullcalendar/core/locales/pt-br";
 import type { EventContentArg } from "@fullcalendar/core";
+import { Repeat } from "lucide-react";
 
 import {
   CLASSES_SERVICO,
@@ -150,7 +151,7 @@ function conteudoDoEvento(arg: EventContentArg) {
 
   return (
     <div
-      title={`${arg.timeText} · ${a.clienteNome} · ${a.servico.nome}`}
+      title={`${arg.timeText} · ${a.clienteNome} · ${a.servico.nome}${a.fixo ? " · horário fixo" : ""}`}
       className={cn(
         "flex w-full items-center gap-1.5 overflow-hidden rounded px-1.5 py-0.5 text-xs",
         c.fundo,
@@ -158,14 +159,21 @@ function conteudoDoEvento(arg: EventContentArg) {
         cancelado && "line-through opacity-70",
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn("size-1.5 shrink-0 rounded-full", c.pontoBg)}
-      />
+      {/* No LUGAR da bolinha: a célula do mês é estreita, e um ícone a mais
+          apagava o nome do cliente. A cor do serviço continua no texto. */}
+      {a.fixo ? (
+        <Repeat className="size-2.5 shrink-0" aria-hidden="true" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cn("size-1.5 shrink-0 rounded-full", c.pontoBg)}
+        />
+      )}
       <span data-numero className="shrink-0 font-semibold">
         {arg.timeText}
       </span>
       <span className="truncate">{a.clienteNome}</span>
+      {a.fixo ? <span className="sr-only">(horário fixo)</span> : null}
     </div>
   );
 }

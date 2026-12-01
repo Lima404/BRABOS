@@ -251,6 +251,7 @@ npm run lint       eslint
 npm run typecheck  tsc --noEmit (precisa de um build antes, pelos tipos gerados)
 npm run teste:conta      confere a conta de teste (apelido BARBOS)
 npm run supabase:verificar  quais migracoes ainda faltam
+npm run patch:publicar   confere (ou publica) um patch note com fotos
 ```
 
 ## Autenticação e dados (Supabase)
@@ -1488,6 +1489,40 @@ de conflito junto.
 
 **Limite conhecido:** não há auto-rolagem ao arrastar até a borda. Para mover
 o bloco além do trecho visível, rola-se a faixa antes.
+
+## Horário fixo — migração 0051
+
+"Toda quinta às 18h é do João." Pedido do Gabriel em 01/12/2026: o barbeiro
+fixa ao marcar ou editar, na agenda (nunca no link público), e escolhe no
+select de 1 a 4 semanas.
+
+- **A regra mora em `horarios_fixos`; cada data é um agendamento comum**
+  (`horario_fixo_id` + `data_original`). A trava de sobreposição, o link, a
+  loja, a comanda e o dashboard não sabem que fixo existe.
+- **120 dias reservados**, renovados pelo pg_cron (00h30). O link marca até
+  90: reservar menos deixaria um cliente pegar a vaga daqui a três meses.
+  Mudou um, confira o outro.
+- **Uma função responde "essa data está livre?"** (`datas_do_fixo`), para a
+  conferência da tela e para a gravação.
+- **Ocupado, folga e fora do expediente são PULADOS** e anotados em
+  `horarios_fixos_pulos`; saindo o motivo, a data volta. Só `excluido` é
+  definitivo. Por isso excluir passa SEMPRE por `excluir_agendamento`: um
+  `delete` direto renasce na rotina da noite.
+- **`data_original` não muda quando o dia é movido.** É o que impede a rotina
+  de recriar o dia.
+- **"Este e os próximos" encerra a regra (`fim`) e abre outra.** Nunca apaga
+  dia passado, concluído ou com consumo lançado.
+- **Exige telefone**: a rotina roda sem sessão, e o gatilho da 0047 só aceita
+  agendamento sem cliente de quem tem.
+- **Reajuste de preço alcança as datas futuras do fixo** (gatilho em
+  `servicos`); a duração não. Exceção, decidida, ao "preço congelado".
+- **Barbeiro ou serviço desativado pausa a regra**, e a lista em Configurar
+  agenda diz "Precisa de atenção".
+- **Só as funções escrevem** nas duas tabelas; as internas são fechadas até
+  para quem está logado.
+
+**A ordem de subir:** 0051 antes do deploy. Só acrescenta. Sem ela a agenda
+abre igual, e fixar responde "Rode a migração 0051".
 
 ## Clientes — migrações 0042 e 0043
 

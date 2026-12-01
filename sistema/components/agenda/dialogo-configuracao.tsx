@@ -9,6 +9,7 @@ import {
   EyeOff,
   Loader2,
   Plus,
+  Repeat,
   Trash2,
   X,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import {
   FormularioServico,
   ID_FORMULARIO_SERVICO,
 } from "@/components/agenda/formulario-servico";
+import { ListaHorariosFixos } from "@/components/agenda/lista-horarios-fixos";
 import { MiniCalendario } from "@/components/agenda/mini-calendario";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
@@ -132,6 +134,8 @@ function Conteudo({
   // Passo próprio do modal, como o cadastro de serviço: TROCA o conteúdo e
   // acende a seta de voltar. Modal por cima de modal, nunca.
   const [emFolgas, setEmFolgas] = useState(false);
+  // ---- horários fixos (0051) ---- também é um passo do modal.
+  const [emFixos, setEmFixos] = useState(false);
   const hoje = hojeNaBarbearia();
   const [mesFolga, setMesFolga] = useState(() => hoje.slice(0, 7));
   const [avisoFolga, setAvisoFolga] = useState<string | null>(null);
@@ -323,6 +327,23 @@ function Conteudo({
             {erro ? <Alerta>{erro}</Alerta> : null}
           </div>
         </div>
+      </Modal>
+    );
+  }
+
+  // ---------------- etapa: horários fixos ----------------
+
+  if (emFixos) {
+    return (
+      <Modal
+        aberto={aberto}
+        aoMudarAberto={aoMudarAberto}
+        tamanho="grande"
+        aoVoltar={() => setEmFixos(false)}
+        titulo="Horários fixos"
+        descricao="Quem tem horário reservado, e as datas que ficaram de fora."
+      >
+        <ListaHorariosFixos />
       </Modal>
     );
   }
@@ -535,6 +556,18 @@ function Conteudo({
               fechar <strong>um dia só</strong> — feriado, viagem — use Folgas:
               desmarcar a segunda aqui fecharia todas as segundas.
             </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="sm:self-start"
+              onClick={() => {
+                setErro(null);
+                setEmFixos(true);
+              }}
+            >
+              <Repeat />
+              Horários fixos
+            </Button>
           </fieldset>
 
           <fieldset className="flex flex-col gap-3">
