@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Check, Copy } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
  * no código vira link quebrado no dia em que o domínio mudar — ou, pior, um
  * QR code impresso apontando pro lugar errado.
  *
- * O `useEffect` não é preguiça: no servidor não existe `window`, então o
- * primeiro render mostra só o caminho, nas duas pontas igual. Montar a URL
+ * A origem é lida com `useSyncExternalStore`, e não direto no render: no
+ * servidor não existe `window`, então a versão do servidor (`""`) faz o
+ * primeiro render mostrar só o caminho, nas duas pontas igual. Montar a URL
  * completa já no render seria texto diferente entre servidor e cliente — o
  * erro de hidratação que a agenda já teve uma vez.
  */
@@ -35,10 +36,12 @@ export function LinkCopiavel({
    */
   compacto?: boolean;
 }) {
-  const [origem, setOrigem] = useState("");
+  const origem = useSyncExternalStore(
+    nadaMuda,
+    () => window.location.origin,
+    () => "",
+  );
   const [copiado, setCopiado] = useState(false);
-
-  useEffect(() => setOrigem(window.location.origin), []);
 
   const enderecoCompleto = `${origem}${caminho}`;
 
@@ -85,4 +88,9 @@ export function LinkCopiavel({
       </span>
     </div>
   );
+}
+
+/** A origem da página não muda sem recarregar: não há o que assinar. */
+function nadaMuda() {
+  return () => {};
 }

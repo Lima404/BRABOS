@@ -52,7 +52,13 @@ export function DialogoFiltrosDashboard({
   const [busca, setBusca] = useState("");
 
   // Remonta o rascunho a cada abertura — o que está aplicado na tela.
-  useEffect(() => {
+  // Feito no render, comparando com o que se viu da última vez, e não num
+  // efeito: o efeito desenhava o modal uma vez com o rascunho velho e outra
+  // com o novo. `valor` vem de um `useMemo` no dashboard, então a
+  // comparação por referência só dispara quando o filtro muda de verdade.
+  const [visto, setVisto] = useState({ aberto, valor });
+  if (visto.aberto !== aberto || visto.valor !== valor) {
+    setVisto({ aberto, valor });
     if (aberto) {
       setRascunho(valor);
       setBusca("");
@@ -66,7 +72,7 @@ export function DialogoFiltrosDashboard({
               : "periodo",
       );
     }
-  }, [aberto, valor]);
+  }
 
   const { data: ajustes } = useQuery({
     queryKey: chaves.agenda.configuracao,
@@ -436,9 +442,14 @@ function PainelLoja({
   const listaRef = useRef<HTMLUListElement | null>(null);
   const fimListaRef = useRef<HTMLLIElement | null>(null);
 
-  useEffect(() => {
+  // Busca nova ou lista de outro tamanho = volta à primeira página. No
+  // render, pelo mesmo motivo do rascunho do diálogo: sem o desenho a mais.
+  const listaAtual = `${busca}|${produtos.length}`;
+  const [listaVista, setListaVista] = useState(listaAtual);
+  if (listaVista !== listaAtual) {
+    setListaVista(listaAtual);
     setVisiveis(PAGINA_PRODUTOS);
-  }, [busca, produtos.length]);
+  }
 
   const mostrar = produtos.slice(0, visiveis);
   const temMais = visiveis < produtos.length;

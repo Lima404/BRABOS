@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useTheme } from "next-themes";
+import { useMemo, useSyncExternalStore } from "react";
 
 import { CORES_SERVICO, type CorServico } from "@/lib/agenda/tipos";
 
@@ -49,33 +48,56 @@ const RESERVA: CoresDoGrafico = {
 };
 
 export function useCoresDoGrafico(): CoresDoGrafico {
-  const { resolvedTheme } = useTheme();
-  // Começa na reserva (tema claro) porque o primeiro render acontece antes de
-  // qualquer efeito. Sem isso o gráfico nasceria sem cor nenhuma e piscaria.
-  const [cores, setCores] = useState<CoresDoGrafico>(RESERVA);
+  // O retrato é um TEXTO (JSON): o React compara o retrato por igualdade, e
+  // um objeto novo a cada leitura faria a tela redesenhar sem parar. No
+  // servidor, e na hidratação, vale a reserva (tema claro) — o primeiro
+  // desenho acontece antes de existir CSS para ler, e sem ela o gráfico
+  // nasceria sem cor nenhuma e piscaria.
+  const retrato = useSyncExternalStore(
+    assinarTema,
+    lerCoresDoCss,
+    () => RESERVA_EM_TEXTO,
+  );
+  return useMemo(() => JSON.parse(retrato) as CoresDoGrafico, [retrato]);
+}
 
-  useEffect(() => {
-    const estilo = getComputedStyle(document.documentElement);
-    const ler = (nome: string, reserva: string) =>
-      estilo.getPropertyValue(nome).trim() || reserva;
+const RESERVA_EM_TEXTO = JSON.stringify(RESERVA);
 
-    const porNome = Object.fromEntries(
-      CORES_SERVICO.map((nome) => [
-        nome,
-        ler(`--serv-${nome}`, RESERVA.porNome[nome]),
-      ]),
-    ) as Record<CorServico, string>;
+/**
+ * Avisa quando o tema muda: o next-themes troca a classe do `<html>` (e o
+ * `color-scheme` no `style`). Observar o próprio `<html>` lê a cor no
+ * instante em que a classe muda — esperar o `resolvedTheme` podia ler o
+ * CSS um passo antes de a classe trocar.
+ */
+function assinarTema(avisar: () => void) {
+  const observador = new MutationObserver(avisar);
+  observador.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["class", "style"],
+  });
+  return () => observador.disconnect();
+}
 
-    setCores({
-      paleta: CORES_SERVICO.map((nome) => porNome[nome]),
-      porNome,
-      texto: ler("--muted-foreground", RESERVA.texto),
-      borda: ler("--border", RESERVA.borda),
-      fundo: ler("--card", RESERVA.fundo),
-      primaria: ler("--primary", RESERVA.primaria),
-      secundaria: ler("--serv-ciano", RESERVA.secundaria),
-    });
-  }, [resolvedTheme]);
+function lerCoresDoCss(): string {
+  const estilo = getComputedStyle(document.documentElement);
+  const ler = (nome: string, reserva: string) =>
+    estilo.getPropertyValue(nome).trim() || reserva;
 
-  return cores;
+  const porNome = Object.fromEntries(
+    CORES_SERVICO.map((nome) => [
+      nome,
+      ler(`--serv-${nome}`, RESERVA.porNome[nome]),
+    ]),
+  ) as Record<CorServico, string>;
+
+  const cores: CoresDoGrafico = {
+    paleta: CORES_SERVICO.map((nome) => porNome[nome]),
+    porNome,
+    texto: ler("--muted-foreground", RESERVA.texto),
+    borda: ler("--border", RESERVA.borda),
+    fundo: ler("--card", RESERVA.fundo),
+    primaria: ler("--primary", RESERVA.primaria),
+    secundaria: ler("--serv-ciano", RESERVA.secundaria),
+  };
+  return JSON.stringify(cores);
 }
