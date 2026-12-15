@@ -1,0 +1,28 @@
+{
+  "versao": "1.0.3",
+  "titulo": "Desconto na comanda, termos de uso e aviso de cookies",
+  "texto": "Agora dá para **mudar o valor do serviço na comanda**. Se você deu desconto, o caixa mostra o que o cliente realmente pagou.\n\nO BARBOS também ganhou **Termos de Uso**, **Política de Privacidade** e um **aviso de cookies** em que você escolhe o que fica guardado no navegador.",
+  "secoes": [
+    {
+      "titulo": "Comanda",
+      "texto": "### O valor que o cliente pagou\n\nNa comanda, toque no **valor do serviço** e digite quanto foi cobrado. Depois toque em **OK**, ou aperte Enter.\n\n- A linha mostra o valor de antes e a diferença: *Era R$ 45,00 · desconto de R$ 10,00*.\n- O total e o botão **Concluir** acompanham na hora.\n- Errou? Toque no valor de novo e corrija. Esc volta sem mudar.\n\nO novo valor só é salvo quando você toca em **Concluir**. Se fechar a comanda antes, nada muda.\n\nNo **Dashboard**, o atendimento entra com o valor cobrado, e não com o da tabela.",
+      "fotos": ["1-editar-valor.png", "2-desconto.png"],
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    },
+    {
+      "titulo": "Termos e privacidade",
+      "texto": "### O que vale entre você e o BARBOS\n\nOs **Termos de Uso** explicam planos, pagamento, vencimento, cancelamento e o que acontece com a conta. A **Política de Privacidade** diz quais dados o sistema guarda, os seus e os dos seus clientes, e para quê.\n\nAs duas páginas abrem sem entrar na conta, e os links ficam no rodapé.\n\nQuem cria uma barbearia nova aceita os dois documentos no cadastro.",
+      "fotos": ["3-termos.png"],
+      "link": "/termos",
+      "link_rotulo": "Ler os Termos de Uso"
+    },
+    {
+      "titulo": "Cookies",
+      "texto": "### Você decide o que fica guardado\n\nNa primeira visita aparece o aviso **Cookies no BARBOS**. Os cookies necessários mantêm você conectado. Os opcionais só lembram duas preferências:\n\n- o **tema** claro ou escuro;\n- o **barbeiro** escolhido na agenda.\n\nNenhum é de anúncio. **Só necessários** e **Aceitar todos** têm o mesmo peso, e **Escolher** deixa marcar um por um.\n\nSe você não aceitar os opcionais, o tema ainda troca, mas volta ao padrão na próxima visita. Dá para mudar de ideia quando quiser na página de cookies.",
+      "fotos": ["4-cookies.png"],
+      "link": "/cookies",
+      "link_rotulo": "Ver os cookies"
+    }
+  ]
+}
