@@ -58,6 +58,12 @@ const ROTAS_ABERTAS = [
   // Os dois se protegem sozinhos (a rota do webhook cobra o segredo).
   "/assinar",
   "/api/asaas",
+  // Os documentos legais. Quem está se cadastrando, e o cliente que abriu o
+  // link de agendamento, leem sem conta; e quem está com o pagamento
+  // pendente também lê os termos que aceitou.
+  "/termos",
+  "/privacidade",
+  "/cookies",
 ];
 
 /**

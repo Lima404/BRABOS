@@ -4,6 +4,7 @@ import { LogIn, MessageCircle, RefreshCw, Tag } from "lucide-react";
 
 import { ConfirmandoPagamento } from "@/app/cadastrar/confirmando-pagamento";
 import { FormularioCadastro } from "@/app/cadastrar/formulario-cadastro";
+import { LinksLegais } from "@/components/legal/links-legais";
 import { Logo } from "@/components/marca/logo";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
@@ -173,6 +174,8 @@ export default async function CadastrarPage({ searchParams }: PageProps<"/cadast
             Entrar
           </Link>
         </p>
+
+        <LinksLegais className="mt-4 justify-center" />
       </div>
     </main>
   );

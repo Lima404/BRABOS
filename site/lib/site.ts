@@ -32,6 +32,17 @@ export const PLANOS = "#planos";
 export const ENTRAR = `${SISTEMA}/entrar`;
 
 /**
+ * Os documentos legais moram no sistema, um texto so para os dois. Este site
+ * nao tem aviso de cookies porque nao grava nada no navegador; o dia em que
+ * gravar (medicao, anuncio), o aviso tem que vir junto.
+ */
+export const LEGAIS = [
+  { nome: "Termos de Uso", href: `${SISTEMA}/termos` },
+  { nome: "Privacidade", href: `${SISTEMA}/privacidade` },
+  { nome: "Cookies", href: `${SISTEMA}/cookies` },
+] as const;
+
+/**
  * O WhatsApp do BARBOS, o contato do rodape: fala direto com uma pessoa,
  * com a primeira mensagem ja escrita. Numero no formato internacional, so
  * digitos (55 + DDD 84).

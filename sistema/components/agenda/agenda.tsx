@@ -24,6 +24,7 @@ import {
   lerBarbeiroSalvo,
   salvarBarbeiroEscolhido,
 } from "@/lib/agenda/barbeiro-salvo";
+import { podeGuardar } from "@/lib/cookies/consentimento";
 import { buscarBarbeiros } from "@/lib/barbearia/api";
 import { chaves } from "@/lib/query";
 import {
@@ -341,7 +342,7 @@ export function Agenda({
 
   function escolherBarbeiro(id: string) {
     setBarbeiroId(id);
-    salvarBarbeiroEscolhido(id);
+    if (podeGuardar("agenda")) salvarBarbeiroEscolhido(id);
   }
 
   const configuracao = ajustes?.configuracao ?? CONFIGURACAO_PADRAO;

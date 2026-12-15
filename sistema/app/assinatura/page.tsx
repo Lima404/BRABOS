@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { CreditCard, LogOut, MessageCircle, RefreshCw } from "lucide-react";
 
 import { sair } from "@/app/entrar/acoes";
+import { LinksLegais } from "@/components/legal/links-legais";
 import { Logo } from "@/components/marca/logo";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
@@ -140,6 +141,8 @@ export default async function AssinaturaPage() {
             Sair da conta
           </Button>
         </form>
+
+        <LinksLegais className="mt-4 justify-center" />
       </div>
     </main>
   );

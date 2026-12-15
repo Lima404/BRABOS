@@ -1701,6 +1701,34 @@ deploy do sistema com as duas variáveis, depois o webhook no Asaas
 (apontar para uma rota que ainda não existe faz o Asaas pausar a fila), e
 por último o site.
 
+## Documentos legais e cookies — migração 0050
+
+Pedido do Gabriel em 30/11/2026. `/termos`, `/privacidade` e `/cookies`
+(grupo `app/(legal)`) abrem sem conta e com pagamento pendente: as três
+estão em `ROTAS_ABERTAS`.
+
+- **O texto descreve o que o código faz.** Mudou prazo, preço, dado guardado
+  ou fornecedor, mude o texto E a data em `lib/legal/documentos.ts`. Preço
+  sai de `PLANOS`. Ligar o Resend inclui ele nos fornecedores.
+- **Quem responde pelo BARBOS mora em `lib/legal/empresa.ts`.** Campo `null`
+  não aparece. Nunca inventar CNPJ, endereço ou e-mail.
+- **O aceite é da barbearia, no cadastro.** A caixa manda a VERSÃO que estava
+  na tela (`VERSAO_DO_ACEITE`); o servidor recusa a vazia e a antiga. Quem
+  grava em `aceites` é o gatilho `ao_criar_usuario`, com a hora do banco. A
+  API não escreve lá. Contas de antes da 0050 não têm aceite.
+- **O aviso de cookies (`components/cookies/`) só pergunta pelo que existe**:
+  tema e barbeiro da agenda (`lib/cookies/categorias.ts`). Sem resposta,
+  nada opcional é gravado; recusar apaga o que havia. Toda gravação nova no
+  navegador passa por `podeGuardar` ou entra como necessária em `/cookies`.
+- **Recusar e aceitar têm o mesmo peso**, e nenhum é âmbar. Nada vem marcado.
+- **Sem aceite, o tema troca mas não fica**: `TemaToggle` usa o evento de
+  `storage`, porque o `setTheme` do next-themes sempre grava.
+- **O site de apresentação não tem aviso** porque não grava nada. Só os links
+  no rodapé. Entrou medição ou anúncio lá, o aviso entra junto.
+
+**A ordem de subir:** 0050 antes do deploy. Só acrescenta. Código novo sem
+ela cria a conta normalmente, mas o aceite não é registrado.
+
 ## Painel Admin e notificações — migração 0044
 
 **Uma conta só é admin: a BARBOS.** Pedido do Gabriel em 10/11/2026.

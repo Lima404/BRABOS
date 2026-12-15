@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CalendarPlus, Loader2, MessageCircle } from "lucide-react";
@@ -423,6 +424,16 @@ export function AgendarPublico({
           {pendente ? <Loader2 className="animate-spin" /> : <CalendarPlus />}
           Confirmar horário
         </Button>
+
+        <p className="mt-3 text-sm text-muted-foreground">
+          Seu nome e telefone vão para a barbearia, que usa para atender você.{" "}
+          <Link
+            href="/privacidade#clientes"
+            className="font-semibold text-foreground underline underline-offset-4"
+          >
+            Política de Privacidade
+          </Link>
+        </p>
 
         {ehFolga ? (
           <Alerta tom="aviso" titulo="Fechado nesse dia" className="mt-4">

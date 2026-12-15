@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 
 import { CLASSES_DAS_FONTES } from "@/app/fontes";
 import { Providers } from "@/app/providers";
+import { AvisoDeCookies } from "@/components/cookies/aviso-de-cookies";
 import { SITE } from "@/lib/site";
 import "./globals.css";
 
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               topo da tela de login e de todas as demais. */}
           <div className="faixa-barbearia" aria-hidden="true" />
           {children}
+          <AvisoDeCookies />
         </Providers>
       </body>
     </html>

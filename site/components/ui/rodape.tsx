@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { MENOS_MOVIMENTO, useMidia } from "@/components/ui/midia";
 import { useProgresso } from "@/components/ui/progresso";
 import { CAPITULOS } from "@/lib/capitulos";
-import { ENTRAR, INSTAGRAM, PLANOS, SISTEMA, WHATSAPP } from "@/lib/site";
+import { ENTRAR, INSTAGRAM, LEGAIS, PLANOS, SISTEMA, WHATSAPP } from "@/lib/site";
 
 const NO_SITE = CAPITULOS.filter((capitulo) => capitulo.noMenu);
 
@@ -125,10 +125,21 @@ export function Rodape() {
         </div>
 
         <div className="faixa-barbearia" aria-hidden="true" />
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 sm:px-6">
           <p className="text-xs text-graf-400">
             BARBOS · gestão para barbearias · {new Date().getFullYear()}
           </p>
+          <nav aria-label="Documentos legais" className="flex flex-wrap gap-x-5">
+            {LEGAIS.map((documento) => (
+              <a
+                key={documento.href}
+                href={documento.href}
+                className="inline-flex min-h-11 items-center text-xs text-graf-300 hover:text-white"
+              >
+                {documento.nome}
+              </a>
+            ))}
+          </nav>
           <a
             href="#topo"
             className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-graf-300 hover:text-white"

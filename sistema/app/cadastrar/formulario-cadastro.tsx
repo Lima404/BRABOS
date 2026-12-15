@@ -2,13 +2,25 @@
 
 import { useActionState, useId, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, Eye, EyeOff, MailCheck, UserPlus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  FileText,
+  MailCheck,
+  ShieldCheck,
+  UserPlus,
+} from "lucide-react";
 
 import { criarConta, type EstadoCadastro } from "@/app/cadastrar/acoes";
 import { Button } from "@/components/ui/button";
+import { Opcao } from "@/components/ui/campo";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sanitizarNome } from "@/lib/formato";
+import { VERSAO_DO_ACEITE } from "@/lib/legal/documentos";
 
 const INICIAL: EstadoCadastro = {};
 
@@ -27,6 +39,9 @@ export function FormularioCadastro({
   const [estado, acao, enviando] = useActionState(criarConta, INICIAL);
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [nomeBarbearia, setNomeBarbearia] = useState(convite?.nome ?? "");
+  const [aceitou, setAceitou] = useState(false);
+  const [faltouAceitar, setFaltouAceitar] = useState(false);
+  const idAceite = useId();
   const idNome = useId();
   const idEmail = useId();
   const idSenha = useId();
@@ -69,7 +84,19 @@ export function FormularioCadastro({
   }
 
   return (
-    <form action={acao} className="space-y-5" noValidate>
+    <form
+      action={acao}
+      className="space-y-5"
+      noValidate
+      // Conferido aqui antes de ir ao servidor: a volta do servidor limpa os
+      // campos, e a pessoa redigitaria tudo por causa de uma caixa.
+      onSubmit={(evento) => {
+        if (aceitou) return;
+        evento.preventDefault();
+        setFaltouAceitar(true);
+        document.getElementById(idAceite)?.focus();
+      }}
+    >
       <input type="hidden" name="pedido" value={pedido} />
       {estado.erro ? (
         <p
@@ -162,6 +189,57 @@ export function FormularioCadastro({
         <p id={idDica} className="text-sm text-muted-foreground">
           Pelo menos 8 caracteres. Toda a equipe vai usar essa senha.
         </p>
+      </div>
+
+      <div className="space-y-3">
+        <Opcao
+          htmlFor={idAceite}
+          rotulo="Li e aceito os Termos de Uso e a Política de Privacidade"
+          controle={
+            <Checkbox
+              id={idAceite}
+              name="aceite"
+              value={VERSAO_DO_ACEITE}
+              required
+              checked={aceitou}
+              onCheckedChange={(v) => {
+                setAceitou(v === true);
+                if (v === true) setFaltouAceitar(false);
+              }}
+              aria-invalid={faltouAceitar || undefined}
+              aria-describedby={faltouAceitar ? `${idAceite}-erro` : undefined}
+            />
+          }
+        />
+        {faltouAceitar ? (
+          <p
+            id={`${idAceite}-erro`}
+            role="alert"
+            className="flex items-start gap-1.5 text-sm font-medium text-destructive"
+          >
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            Para criar a conta, marque que leu e aceita.
+          </p>
+        ) : null}
+
+        {/* Em outra aba: voltar para cá não pode custar o que já foi
+            digitado. */}
+        <div className="flex flex-col gap-2">
+          <Button asChild variant="outline" className="w-full">
+            <a href="/termos" target="_blank" rel="noopener">
+              <FileText aria-hidden="true" />
+              Ler os Termos de Uso
+              <span className="sr-only"> (abre em outra aba)</span>
+            </a>
+          </Button>
+          <Button asChild variant="outline" className="w-full">
+            <a href="/privacidade" target="_blank" rel="noopener">
+              <ShieldCheck aria-hidden="true" />
+              Ler a Política de Privacidade
+              <span className="sr-only"> (abre em outra aba)</span>
+            </a>
+          </Button>
+        </div>
       </div>
 
       {/* O único botão âmbar da tela. */}

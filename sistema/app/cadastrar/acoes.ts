@@ -4,6 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { SENHA_MINIMA } from "@/lib/auth/senha";
+import {
+  VERSAO_DO_ACEITE,
+  VERSAO_PRIVACIDADE,
+  VERSAO_TERMOS,
+} from "@/lib/legal/documentos";
 import { conviteDoCadastro, pedidoParaCadastro } from "@/lib/pagamento/pedido";
 import { sanitizarNome } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
@@ -90,6 +95,16 @@ export async function criarConta(
     return { erro: `A senha precisa de pelo menos ${SENHA_MINIMA} caracteres.` };
   }
 
+  // O aceite. A caixa manda a versão que estava na tela: com o texto trocado
+  // no meio do caminho, a pessoa leu outro documento.
+  const aceite = String(dados.get("aceite") ?? "");
+  if (!aceite) {
+    return { erro: "Para criar a conta, aceite os Termos de Uso e a Política de Privacidade." };
+  }
+  if (aceite !== VERSAO_DO_ACEITE) {
+    return { erro: "Os Termos de Uso foram atualizados. Atualize a página e aceite de novo." };
+  }
+
   // A tela só mostra o formulário com o pedido pago, mas ação de servidor é
   // endereço público: confere de novo. Quem cria a conta sem pedido (pela
   // API do Supabase, por fora daqui) nasce bloqueado de qualquer jeito — o
@@ -132,7 +147,13 @@ export async function criarConta(
       // O trigger ao_criar_usuario lê raw_user_meta_data.barbearia →
       // grava barbearias.nome e gera barbearias.slug (link /loja/<slug>).
       // E raw_user_meta_data.pedido → liga o pagamento à conta e a libera.
-      data: { barbearia: nomeBarbearia, pedido },
+      // E aceite_termos/aceite_privacidade → grava em `aceites` (0050).
+      data: {
+        barbearia: nomeBarbearia,
+        pedido,
+        aceite_termos: VERSAO_TERMOS,
+        aceite_privacidade: VERSAO_PRIVACIDADE,
+      },
     },
   });
 

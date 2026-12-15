@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Menu } from "lucide-react";
 
+import { LinksLegais } from "@/components/legal/links-legais";
 import { ListaRotas } from "@/components/navegacao/lista-rotas";
 import { Logo } from "@/components/marca/logo";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,8 @@ export function MenuMobile({
           admin={admin}
           aoNavegar={() => setAberto(false)}
         />
+
+        <LinksLegais className="mt-auto border-t border-border px-4 py-2" />
       </SheetContent>
     </Sheet>
   );

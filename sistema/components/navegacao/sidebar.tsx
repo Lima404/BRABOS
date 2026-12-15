@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LinksLegais } from "@/components/legal/links-legais";
 import { ListaRotas } from "@/components/navegacao/lista-rotas";
 import { Logo } from "@/components/marca/logo";
 
@@ -32,6 +33,8 @@ export function Sidebar({
       </div>
 
       <ListaRotas className="p-3" logado={logado} admin={admin} />
+
+      <LinksLegais className="mt-auto border-t border-border px-4 py-2" />
     </aside>
   );
 }

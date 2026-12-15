@@ -1,5 +1,6 @@
 import { Cabecalho } from "@/components/cabecalho";
 import { FaixaDeAlerta } from "@/components/comunicados/faixa-de-alerta";
+import { LinksLegais } from "@/components/legal/links-legais";
 import { Sidebar } from "@/components/navegacao/sidebar";
 import { CacheDaConta } from "@/components/sessao/cache-da-conta";
 import { obterSessao } from "@/lib/conta";
@@ -38,6 +39,12 @@ export default async function LayoutSistema({ children }: LayoutProps<"/">) {
           <main className="w-full flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pb-10">
             {logado ? <FaixaDeAlerta /> : null}
             {children}
+
+            {/* Com conta, os documentos ficam no menu. Quem abriu a loja ou
+                o link de agendamento não tem menu. */}
+            {logado ? null : (
+              <LinksLegais className="mt-10 justify-center border-t border-border pt-4" />
+            )}
           </main>
         </div>
       </div>

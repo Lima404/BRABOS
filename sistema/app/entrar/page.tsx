@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Info } from "lucide-react";
 
 import { FormularioLogin } from "@/app/entrar/formulario-login";
+import { LinksLegais } from "@/components/legal/links-legais";
 import { Logo } from "@/components/marca/logo";
 import { PLANOS_NO_SITE } from "@/lib/pagamento/planos";
 import { supabaseConfigurado } from "@/lib/supabase/config";
@@ -92,6 +93,8 @@ export default async function EntrarPage({
             </a>
           </p>
         </div>
+
+        <LinksLegais className="mt-4 justify-center" />
       </div>
     </main>
   );
