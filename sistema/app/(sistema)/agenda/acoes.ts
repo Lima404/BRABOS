@@ -1206,6 +1206,53 @@ export async function mudarEstadoAgendamento(
   });
 }
 
+/**
+ * Conclui pela comanda, gravando o valor que o cliente pagou pelo serviço.
+ *
+ * O barbeiro dá desconto no balcão ("hoje fica 35"), e o caixa tem que
+ * mostrar os 35 que entraram, não os 45 da tabela. O valor cobrado SOBRESCREVE
+ * `preco_centavos` do agendamento — é a mesma coluna que o dashboard soma, então
+ * não há segundo número para os dois discordarem.
+ *
+ * Estado e valor vão num `update` só: concluir sem o desconto, ou o desconto
+ * sem concluir, deixariam o caixa errado no meio do caminho.
+ *
+ * `precoCentavos` ausente = valor da tabela mantido, e a coluna nem é tocada.
+ */
+export async function concluirPelaComanda(
+  id: string,
+  precoCentavos?: number,
+): Promise<Resultado> {
+  return protegido("concluir pela comanda", async () => {
+    if (!id) return { ok: false, erro: "Agendamento não informado." };
+
+    if (precoCentavos !== undefined) {
+      if (!Number.isInteger(precoCentavos) || precoCentavos < 0) {
+        return { ok: false, erro: "Informe um valor válido, como 35,00." };
+      }
+      if (precoCentavos > 100_000_00) {
+        return { ok: false, erro: "Esse valor parece alto demais. Confira." };
+      }
+    }
+
+    const supabase = await criarClienteServidor();
+
+    const { error } = await supabase
+      .from("agendamentos")
+      .update(
+        precoCentavos === undefined
+          ? { estado: "concluido" }
+          : { estado: "concluido", preco_centavos: precoCentavos },
+      )
+      .eq("id", id);
+
+    if (error) return traduzir("concluir pela comanda", error);
+
+    revalidatePath("/agenda");
+    return { ok: true };
+  });
+}
+
 export type ResultadoEmLote =
   | { ok: true; quantos: number }
   | { ok: false; erro: string };

@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Loader2 } from "lucide-react";
+import { Check, Loader2, Pencil } from "lucide-react";
 
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { buscarComanda } from "@/lib/agenda/api";
 import { chaves } from "@/lib/query";
@@ -13,7 +15,12 @@ import {
   type Agendamento,
   type ItemDaComanda,
 } from "@/lib/agenda/tipos";
-import { moeda } from "@/lib/formato";
+import {
+  centavosDeTexto,
+  mascararPreco,
+  moeda,
+  textoDeCentavos,
+} from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 /**
@@ -27,6 +34,10 @@ import { cn } from "@/lib/utils";
  * O consumo vem da loja, das compras lançadas neste agendamento. Serviço e
  * produtos carregam preço congelado, então a comanda de ontem continua
  * batendo depois de qualquer reajuste.
+ *
+ * O valor do serviço é editável aqui: o barbeiro dá desconto no balcão, e o
+ * que entra no caixa é o que foi cobrado, não o da tabela. O novo valor só é
+ * gravado no Concluir — fechar a comanda sem concluir não muda nada.
  */
 export function DialogoComanda({
   aberto,
@@ -38,7 +49,8 @@ export function DialogoComanda({
   aberto: boolean;
   aoMudarAberto: (aberto: boolean) => void;
   agendamento: Agendamento | null;
-  aoConcluir: () => void;
+  /** `precoCentavos` presente = o valor do serviço mudou na comanda. */
+  aoConcluir: (precoCentavos?: number) => void;
   concluindo: boolean;
 }) {
   if (!agendamento) return null;
@@ -65,7 +77,8 @@ function Conteudo({
   aberto: boolean;
   aoMudarAberto: (aberto: boolean) => void;
   agendamento: Agendamento;
-  aoConcluir: () => void;
+  /** `precoCentavos` presente = o valor do serviço mudou na comanda. */
+  aoConcluir: (precoCentavos?: number) => void;
   concluindo: boolean;
 }) {
   const {
@@ -82,11 +95,42 @@ function Conteudo({
     refetchOnMount: "always",
   });
 
+  // O valor cobrado pelo serviço. Nasce no da agenda; o barbeiro mexe quando
+  // deu desconto. Enquanto o campo está aberto, vale o que está digitado —
+  // senão o total do botão mostraria um número e gravaria outro.
+  const [valorCobrado, setValorCobrado] = useState(a.precoCentavos);
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState("");
+
+  const digitado = editando ? centavosDeTexto(texto) : valorCobrado;
+  const valorInvalido = digitado === null;
+  const servicoCentavos = digitado ?? valorCobrado;
+
   const lista = itens ?? [];
   const { produtosCentavos, totalCentavos } = totalDaComanda(
-    a.precoCentavos,
+    servicoCentavos,
     lista,
   );
+
+  function abrirEdicao() {
+    setTexto(textoDeCentavos(valorCobrado));
+    setEditando(true);
+  }
+
+  function confirmarEdicao() {
+    if (digitado === null) return;
+    setValorCobrado(digitado);
+    setEditando(false);
+  }
+
+  function cancelarEdicao() {
+    setEditando(false);
+  }
+
+  function concluir() {
+    if (digitado === null) return;
+    aoConcluir(digitado === a.precoCentavos ? undefined : digitado);
+  }
 
   // Enquanto o consumo não chegou, o total mostrado seria só o do serviço — e
   // um número que pula de R$ 30 para R$ 35 depois de lido em voz alta é pior
@@ -113,8 +157,8 @@ function Conteudo({
           <Button
             type="button"
             size="lg"
-            onClick={aoConcluir}
-            disabled={concluindo || somandoAinda}
+            onClick={concluir}
+            disabled={concluindo || somandoAinda || valorInvalido}
           >
             {concluindo ? <Loader2 className="animate-spin" /> : <Check />}
             {somandoAinda ? "Somando…" : `Concluir · ${moeda(totalCentavos)}`}
@@ -124,7 +168,19 @@ function Conteudo({
     >
       <div className="flex flex-col gap-5">
         <Secao titulo="Serviço">
-          <Linha nome={a.servico.nome} valor={a.precoCentavos} />
+          <LinhaDoServico
+            nome={a.servico.nome}
+            precoAgendado={a.precoCentavos}
+            valorCobrado={valorCobrado}
+            editando={editando}
+            texto={texto}
+            invalido={valorInvalido}
+            desabilitado={concluindo}
+            aoEditar={abrirEdicao}
+            aoDigitar={(t) => setTexto(mascararPreco(t))}
+            aoConfirmar={confirmarEdicao}
+            aoCancelar={cancelarEdicao}
+          />
         </Secao>
 
         <Secao titulo="Consumo">
@@ -161,7 +217,7 @@ function Conteudo({
             <span className="font-semibold">Total</span>
             {produtosCentavos > 0 ? (
               <span className="text-sm text-muted-foreground">
-                Serviço <span data-numero>{moeda(a.precoCentavos)}</span> +
+                Serviço <span data-numero>{moeda(servicoCentavos)}</span> +
                 produtos <span data-numero>{moeda(produtosCentavos)}</span>
               </span>
             ) : null}
@@ -242,5 +298,143 @@ function LinhaDeItem({ item }: { item: ItemDaComanda }) {
       }
       valor={item.precoCentavos * item.quantidade}
     />
+  );
+}
+
+/**
+ * A linha do serviço, com o valor editável.
+ *
+ * Fechada, o valor é um botão (toque no número = editar, que é onde o dedo
+ * vai). Aberta, vira campo com o teclado numérico; Enter ou "OK" confirmam,
+ * Esc volta sem mudar. Quando o valor difere do agendado, a linha diz o de
+ * antes e a diferença POR ESCRITO — desconto nunca só pela cor.
+ */
+function LinhaDoServico({
+  nome,
+  precoAgendado,
+  valorCobrado,
+  editando,
+  texto,
+  invalido,
+  desabilitado,
+  aoEditar,
+  aoDigitar,
+  aoConfirmar,
+  aoCancelar,
+}: {
+  nome: string;
+  precoAgendado: number;
+  valorCobrado: number;
+  editando: boolean;
+  texto: string;
+  invalido: boolean;
+  desabilitado: boolean;
+  aoEditar: () => void;
+  aoDigitar: (texto: string) => void;
+  aoConfirmar: () => void;
+  aoCancelar: () => void;
+}) {
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  const campoRef = useRef<HTMLInputElement>(null);
+
+  // Esc no campo fecha só o campo. O Radix ouve o Esc no `document`, em fase
+  // de CAPTURA — antes de qualquer handler do React —, então o
+  // `stopPropagation` do `onKeyDown` chegaria tarde e o modal fecharia junto.
+  // A janela captura antes do documento: é o único lugar que chega primeiro.
+  useEffect(() => {
+    if (!editando) return;
+
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.target !== campoRef.current) return;
+      e.stopPropagation();
+      e.preventDefault();
+      aoCancelar();
+      requestAnimationFrame(() => botaoRef.current?.focus());
+    }
+
+    window.addEventListener("keydown", aoTeclar, true);
+    return () => window.removeEventListener("keydown", aoTeclar, true);
+  }, [editando, aoCancelar]);
+
+  const diferenca = valorCobrado - precoAgendado;
+
+  const detalhe =
+    diferenca === 0
+      ? undefined
+      : `Era ${moeda(precoAgendado)} · ${
+          diferenca < 0
+            ? `desconto de ${moeda(-diferenca)}`
+            : `acréscimo de ${moeda(diferenca)}`
+        }`;
+
+  if (editando) {
+    return (
+      <div className="flex flex-col gap-2 py-1">
+        <span className="truncate">{nome}</span>
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            aoConfirmar();
+            // Devolve o foco ao valor, para o teclado não cair no topo do modal.
+            requestAnimationFrame(() => botaoRef.current?.focus());
+          }}
+        >
+          <div className="relative min-w-0 flex-1">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+            >
+              R$
+            </span>
+            <Input
+              autoFocus
+              inputMode="numeric"
+              enterKeyHint="done"
+              aria-label={`Valor cobrado pelo serviço ${nome}`}
+              aria-invalid={invalido || undefined}
+              placeholder="0,00"
+              value={texto}
+              onChange={(e) => aoDigitar(e.target.value)}
+              ref={campoRef}
+              onFocus={(e) => e.currentTarget.select()}
+              data-numero
+              className="pl-10 font-semibold"
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={invalido}>
+            <Check />
+            OK
+          </Button>
+        </form>
+        <p className="text-sm text-muted-foreground">
+          Agendado por {moeda(precoAgendado)}. Digite o valor que o cliente
+          pagou.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 py-1">
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate">{nome}</span>
+        {detalhe ? (
+          <span className="text-sm text-muted-foreground">{detalhe}</span>
+        ) : null}
+      </div>
+      <Button
+        ref={botaoRef}
+        type="button"
+        variant="ghost"
+        onClick={aoEditar}
+        disabled={desabilitado}
+        aria-label={`Editar valor do serviço, ${moeda(valorCobrado)}`}
+        className="-mr-2 shrink-0 font-semibold"
+      >
+        <span data-numero>{moeda(valorCobrado)}</span>
+        <Pencil aria-hidden="true" className="text-muted-foreground" />
+      </Button>
+    </div>
   );
 }

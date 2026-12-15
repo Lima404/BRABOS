@@ -11,6 +11,7 @@ import { DialogoConfiguracao } from "@/components/agenda/dialogo-configuracao";
 import { DialogoLinkAgendamento } from "@/components/agenda/dialogo-link-agendamento";
 import { DialogoNovoAgendamento } from "@/components/agenda/dialogo-novo-agendamento";
 import {
+  concluirPelaComanda,
   mudarEstadoAgendamento,
   mudarEstadoDeVariosAgendamentos,
 } from "@/app/(sistema)/agenda/acoes";
@@ -159,8 +160,11 @@ export function Agenda({
   }
 
   const concluir = useMutation({
-    mutationFn: (a: Agendamento) => mudarEstadoAgendamento(a.id, "concluido"),
-    onSuccess: (resultado, a) => {
+    // `precoCentavos` só vem quando o barbeiro mexeu no valor do serviço
+    // na comanda — o desconto do balcão.
+    mutationFn: ({ a, precoCentavos }: { a: Agendamento; precoCentavos?: number }) =>
+      concluirPelaComanda(a.id, precoCentavos),
+    onSuccess: (resultado, { a }) => {
       if (!resultado.ok) {
         avisar({
           tom: "erro",
@@ -535,8 +539,10 @@ export function Agenda({
         aberto={comanda.aberto}
         aoMudarAberto={(aberto) => setComanda((c) => ({ ...c, aberto }))}
         agendamento={comanda.agendamento}
-        aoConcluir={() => {
-          if (comanda.agendamento) concluir.mutate(comanda.agendamento);
+        aoConcluir={(precoCentavos) => {
+          if (comanda.agendamento) {
+            concluir.mutate({ a: comanda.agendamento, precoCentavos });
+          }
         }}
         concluindo={concluir.isPending}
       />

@@ -730,6 +730,16 @@ chamadas. Se a segunda falhar, a primeira ficou. A mensagem diz isso com
 todas as letras ("O agendamento foi salvo, mas o consumo não…") em vez de um
 "não consegui salvar" que faria a pessoa refazer o que já está no banco.
 
+**O valor do serviço se edita na comanda.** O barbeiro dá desconto no
+balcão, e o caixa tem que mostrar o que entrou. Tocar no valor abre o
+campo (Enter/OK confirma, Esc volta); a linha diz "Era R$ 45,00 ·
+desconto de R$ 10,00" por escrito. O valor cobrado SOBRESCREVE
+`agendamentos.preco_centavos` — a coluna que o dashboard já soma, sem
+segundo número para discordar — e só é gravado no Concluir, junto com o
+estado, num `update` só (`concluirPelaComanda`). Fechar sem concluir não
+muda nada. O reajuste do horário fixo (0051) só alcança `agendado` e
+`confirmado`, então não desfaz o desconto de um atendimento concluído.
+
 **Sem consumo carregado, o botão não some.** Enquanto a lista não chega, o
 botão diz "Somando…" e fica desabilitado: um total que pula de R$ 30 para
 R$ 38 depois de lido em voz alta é pior que um total que ainda não apareceu.
