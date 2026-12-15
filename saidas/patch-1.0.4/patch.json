@@ -1,0 +1,19 @@
+{
+  "versao": "1.0.4",
+  "titulo": "Pequenos ajustes na agenda e no dashboard",
+  "texto": "Uma atualização de manutenção: a agenda e o dashboard ficaram mais leves e acompanham melhor as suas escolhas. Nada muda no jeito de usar.",
+  "secoes": [
+    {
+      "titulo": "Agenda",
+      "texto": "### O barbeiro escolhido acompanha as abas\n\nCom o BARBOS aberto em duas abas, trocar o barbeiro da agenda numa delas agora troca na outra também.\n\nIsso vale quando você aceitou os cookies da agenda. Sem eles, cada visita começa no primeiro barbeiro da lista, como antes.",
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    },
+    {
+      "titulo": "Dashboard",
+      "texto": "### Gráficos no tema certo\n\nAo trocar entre o tema claro e o escuro, as cores dos gráficos acompanham no mesmo instante.\n\n### Filtros mais leves\n\nAbrir os filtros e pesquisar produtos ficou mais leve: a tela é desenhada uma vez só.",
+      "link": "/dashboard",
+      "link_rotulo": "Abrir o dashboard"
+    }
+  ]
+}
