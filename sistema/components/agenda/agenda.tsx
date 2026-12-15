@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarPlus, RefreshCw } from "lucide-react";
 
@@ -60,9 +60,12 @@ export function Agenda({
    * navegador vinha "Pablo" já no primeiro render. Textos diferentes no mesmo
    * nó = React joga fora a árvore e refaz tudo no cliente.
    *
-   * Quem lê o que ficou salvo é o efeito lá embaixo, depois da hidratação.
+   * Quem lê o que ficou salvo é o `useSyncExternalStore` lá embaixo: no
+   * servidor e na hidratação ele devolve `null`, e só depois o valor salvo.
    */
-  const [barbeiroId, setBarbeiroId] = useState<string | null>(null);
+  const [barbeiroEscolhido, setBarbeiroEscolhido] = useState<string | null>(
+    null,
+  );
 
   // `sessao` sobe a cada abertura e vira `key` do conteudo do modal: assim os
   // campos renascem com o que esta no banco, sem efeito colateral.
@@ -326,22 +329,28 @@ export function Agenda({
 
   const barbeiros = useMemo(() => barbeirosData ?? [], [barbeirosData]);
 
-  // Preferência salva: se o id ainda existe na equipe, usa; senão o primeiro.
-  // Não zera o storage enquanto a lista carrega — isso apagava a escolha no F5.
-  useEffect(() => {
-    if (barbeiros.length === 0) return;
+  // A escolha salva no navegador. `null` no servidor e na hidratação (o
+  // terceiro argumento), então o HTML dos dois lados bate; logo depois o
+  // React relê e o seletor mostra o salvo.
+  const barbeiroSalvo = useSyncExternalStore(
+    assinarBarbeiroSalvo,
+    lerBarbeiroSalvo,
+    () => null,
+  );
 
-    setBarbeiroId((atual) => {
-      const preferido = atual ?? lerBarbeiroSalvo();
-      if (preferido && barbeiros.some((b) => b.id === preferido)) {
-        return preferido;
-      }
-      return barbeiros[0].id;
-    });
-  }, [barbeiros]);
+  // Quem a agenda mostra é CALCULADO, não guardado: o escolhido nesta
+  // visita, senão o salvo, desde que ainda esteja na equipe; senão o
+  // primeiro. Era um efeito que copiava isso para o estado — um render a
+  // mais a cada carga da equipe. Enquanto a lista carrega, fica `null`, e o
+  // salvo não é apagado (apagar era o que perdia a escolha no F5).
+  const preferido = barbeiroEscolhido ?? barbeiroSalvo;
+  const barbeiroId =
+    preferido && barbeiros.some((b) => b.id === preferido)
+      ? preferido
+      : (barbeiros[0]?.id ?? null);
 
   function escolherBarbeiro(id: string) {
-    setBarbeiroId(id);
+    setBarbeiroEscolhido(id);
     if (podeGuardar("agenda")) salvarBarbeiroEscolhido(id);
   }
 
@@ -564,4 +573,13 @@ export function Agenda({
       />
     </div>
   );
+}
+
+/**
+ * Avisa quando a escolha salva muda em OUTRA aba (evento `storage`). Na
+ * mesma aba quem muda é `escolherBarbeiro`, que já atualiza o estado.
+ */
+function assinarBarbeiroSalvo(avisar: () => void) {
+  window.addEventListener("storage", avisar);
+  return () => window.removeEventListener("storage", avisar);
 }
