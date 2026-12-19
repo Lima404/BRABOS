@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 
+import type { Consulta } from "@/lib/consulta";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import {
-  DIA_SEM_LANCAMENTO,
   QUANTIDADE_MAXIMA,
   type LinhaLancada,
   type QuantidadesDoDia,
@@ -111,16 +111,19 @@ function linhasLimpas(bruto: unknown): { id: string; quantidade: number }[] {
  * e uma rota a mais seria superfície pública sem ninguém do lado de fora
  * para usá-la.
  *
- * Falha devolve dia vazio em vez de lançar. O pior caso é a pessoa ver
- * zeros e redigitar o dia — que a `registrar_dia_manual` trata como
- * correção, não como soma, e portanto não duplica nada.
+ * FALHA É ERRO, NÃO DIA VAZIO. O contador soma ao que já foi lançado: um
+ * "nada lançado" falso faria o lançamento da tarde apagar o da manhã.
  */
 export async function lerRegistroManual(
   data: string,
   barbeiroId: string | null,
-): Promise<QuantidadesDoDia> {
-  if (!DATA.test(data)) return DIA_SEM_LANCAMENTO;
-  if (barbeiroId !== null && !UUID.test(barbeiroId)) return DIA_SEM_LANCAMENTO;
+): Promise<Consulta<QuantidadesDoDia>> {
+  const falha = {
+    ok: false,
+    erro: "Não consegui ler o que já foi lançado nesse dia.",
+  } as const;
+  if (!DATA.test(data)) return falha;
+  if (barbeiroId !== null && !UUID.test(barbeiroId)) return falha;
 
   try {
     const supabase = await criarClienteServidor();
@@ -136,7 +139,7 @@ export async function lerRegistroManual(
         error.code ?? "",
         error.message,
       );
-      return DIA_SEM_LANCAMENTO;
+      return falha;
     }
 
     const bruto = (resposta ?? {}) as {
@@ -145,12 +148,15 @@ export async function lerRegistroManual(
     };
 
     return {
-      servicos: inteiros(bruto.servicos),
-      produtos: inteiros(bruto.produtos),
+      ok: true,
+      dados: {
+        servicos: inteiros(bruto.servicos),
+        produtos: inteiros(bruto.produtos),
+      },
     };
   } catch (erro) {
     console.error("[BARBOS] ler registro manual lançou exceção:", erro);
-    return DIA_SEM_LANCAMENTO;
+    return falha;
   }
 }
 

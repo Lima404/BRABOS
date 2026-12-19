@@ -2,12 +2,13 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Loader2, Minus, Plus, RefreshCw } from "lucide-react";
 
 import {
   lerRegistroManual,
   salvarRegistroManual,
 } from "@/app/(sistema)/dashboard/acoes";
+import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
 import { Campo } from "@/components/ui/campo";
 import { Input, InputDeTempo } from "@/components/ui/input";
@@ -21,15 +22,19 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { buscarConfiguracao } from "@/lib/agenda/api";
+import { diaEMes } from "@/lib/agenda/horario-fixo";
 import { buscarBarbeiros } from "@/lib/barbearia/api";
+import { dadosOuErro } from "@/lib/consulta";
+import { useContadorSalvo } from "@/lib/dashboard/contador-salvo";
 import {
   DIA_SEM_LANCAMENTO,
-  QUANTIDADE_MAXIMA,
   faltaNaPrateleira,
+  lancadoMudou,
+  limitesDoContador,
   linhasParaSalvar,
+  noContador,
   quantidadeDigitada,
-  quantidadeNaTela,
-  totalLancado,
+  totalDoContador,
   type ItemDoRegistro,
 } from "@/lib/dashboard/registro-manual";
 import { buscarProdutos } from "@/lib/estoque/api";
@@ -42,12 +47,13 @@ import { cn } from "@/lib/utils";
  * Registro manual do dia.
  *
  * Para a barbearia que não usa agenda: no fim do expediente o dono abre
- * isto, escolhe o dia e o barbeiro, e digita quantos de cada serviço e
+ * isto, escolhe o dia e o barbeiro, e conta quantos de cada serviço e
  * quantos de cada produto saíram. O dashboard passa a contar aquilo.
  *
- * CORRIGE, NÃO SOMA. Reabrir o mesmo dia mostra os números que já estão
- * lá; mudar 5 para 6 deixa 6, e o estoque anda só a diferença. Toda essa
- * regra mora na `registrar_dia_manual` (0040) — aqui é só a mesa.
+ * O CONTADOR FICA SALVO ATÉ LANÇAR (pedido do Gabriel, 19/12/2026): fechar
+ * o modal não perde nada, e "Lançar" soma ao dia e zera. O que já entrou
+ * aparece escrito na linha ("5 já lançados"), e o − abaixo de zero tira de
+ * lá. Ver `lib/dashboard/registro-manual.ts` e `contador-salvo.ts`.
  */
 type Aba = "servicos" | "loja";
 
@@ -59,9 +65,11 @@ const ABAS: { id: Aba; rotulo: string }[] = [
 const SEM_BARBEIRO = "balcao";
 
 export function DialogoRegistroManual({
+  contaId,
   aberto,
   aoMudarAberto,
 }: {
+  contaId: string | null;
   aberto: boolean;
   aoMudarAberto: (aberto: boolean) => void;
 }) {
@@ -72,26 +80,8 @@ export function DialogoRegistroManual({
   const [aba, setAba] = useState<Aba>("servicos");
   const [dia, setDia] = useState(() => hojeNaBarbearia());
   const [barbeiroId, setBarbeiroId] = useState<string | null>(null);
-  // Só o que a pessoa digitou AGORA. O resto vem do que já está lançado —
-  // ver `quantidadeNaTela`.
-  const [digitado, setDigitado] = useState<{
-    servicos: Record<string, number>;
-    produtos: Record<string, number>;
-  }>({ servicos: {}, produtos: {} });
-
-  // Reabrir recomeça limpo. Isto é ajuste de estado DURANTE a renderização,
-  // e não um efeito: efeito rodaria depois de um quadro já pintado com os
-  // números do dia anterior.
-  const [abertoAntes, setAbertoAntes] = useState(aberto);
-  if (aberto !== abertoAntes) {
-    setAbertoAntes(aberto);
-    if (aberto) {
-      setAba("servicos");
-      setDia(hojeNaBarbearia());
-      setBarbeiroId(null);
-      setDigitado({ servicos: {}, produtos: {} });
-    }
-  }
+  const { contagemDe, pendentes: guardadas, contar, zerar } = useContadorSalvo(contaId);
+  const contador = contagemDe(dia, barbeiroId);
 
   const { data: ajustes } = useQuery({
     queryKey: chaves.agenda.configuracao,
@@ -111,16 +101,60 @@ export function DialogoRegistroManual({
     enabled: aberto,
   });
 
+  // Contagem que dá para mostrar: serviço, produto e barbeiro ainda existem.
+  // Enquanto as listas não chegam, vale o que está guardado.
+  const pendentes = guardadas.filter((p) => {
+    if (
+      p.barbeiroId !== null &&
+      barbeirosData &&
+      !barbeirosData.some((b) => b.id === p.barbeiroId)
+    ) {
+      return false;
+    }
+    if (!ajustes || !produtosData) return true;
+    const c = contagemDe(p.dia, p.barbeiroId);
+    return (
+      ajustes.servicos.some((x) => x.id in c.servicos) ||
+      produtosData.some((x) => x.id in c.produtos)
+    );
+  });
+
+  // Reabrir volta para onde há contagem esperando; sem nenhuma, para hoje.
+  // Isto é ajuste de estado DURANTE a renderização, e não um efeito: efeito
+  // rodaria depois de um quadro já pintado com a contagem errada.
+  const [abertoAntes, setAbertoAntes] = useState(aberto);
+  if (aberto !== abertoAntes) {
+    setAbertoAntes(aberto);
+    if (aberto) {
+      setAba("servicos");
+      const aqui = pendentes.some(
+        (p) => p.dia === dia && p.barbeiroId === barbeiroId,
+      );
+      if (!aqui) {
+        setDia(pendentes[0]?.dia ?? hojeNaBarbearia());
+        if (pendentes[0]) setBarbeiroId(pendentes[0].barbeiroId);
+      }
+    }
+  }
+
   // O dia já lançado. Troca junto com o par (dia, barbeiro) porque é a
   // chave do cache — mudar o barbeiro no seletor busca o dia dele.
-  const { data: jaLancado, isFetching: lendoDia } = useQuery({
+  const diaLancado = {
     queryKey: chaves.dashboard.registroManual(dia, barbeiroId),
     // Arrow obrigatória: passar a ação por referência faria o React Query
     // mandar o próprio contexto dele (com um AbortSignal) como argumento,
     // e ação de servidor serializa o que recebe.
-    queryFn: () => lerRegistroManual(dia, barbeiroId),
-    enabled: aberto,
-  });
+    queryFn: () => dadosOuErro(lerRegistroManual(dia, barbeiroId)),
+    // Sem internet, falha e diz. O padrão é esperar a conexão voltar, e o
+    // botão ficaria em "Lançando…" sem explicar.
+    networkMode: "always" as const,
+  };
+  const {
+    data: jaLancado,
+    isError: leituraFalhou,
+    isFetching: lendoDia,
+    refetch: lerDeNovo,
+  } = useQuery({ ...diaLancado, enabled: aberto && dia !== "" });
 
   const dia0 = jaLancado ?? DIA_SEM_LANCAMENTO;
 
@@ -129,7 +163,8 @@ export function DialogoRegistroManual({
   const servicos = useMemo<ItemDoRegistro[]>(
     () =>
       (ajustes?.servicos ?? [])
-        .filter((s) => s.ativo)
+        // Desativado no meio do dia continua na lista até ser lançado.
+        .filter((s) => s.ativo || s.id in contador.servicos)
         .map((s) => ({
           id: s.id,
           nome: s.nome,
@@ -137,7 +172,7 @@ export function DialogoRegistroManual({
           precoCentavos: s.precoCentavos,
           unidades: null,
         })),
-    [ajustes],
+    [ajustes, contador.servicos],
   );
 
   // Todo produto cadastrado, e não só o da vitrine: o que não está à venda
@@ -155,64 +190,131 @@ export function DialogoRegistroManual({
     [produtosData],
   );
 
-  const totalServicos = totalLancado(servicos, digitado.servicos, dia0.servicos);
-  const totalProdutos = totalLancado(produtos, digitado.produtos, dia0.produtos);
-  const faltas = faltaNaPrateleira(produtos, digitado.produtos, dia0.produtos);
+  const totalServicos = totalDoContador(
+    servicos,
+    contador.servicos,
+    dia0.servicos,
+  );
+  const totalProdutos = totalDoContador(
+    produtos,
+    contador.produtos,
+    dia0.produtos,
+  );
+  const faltas = faltaNaPrateleira(produtos, contador.produtos, dia0.produtos);
 
   const linhasServicos = linhasParaSalvar(
     servicos,
-    digitado.servicos,
+    contador.servicos,
     dia0.servicos,
   );
   const linhasProdutos = linhasParaSalvar(
     produtos,
-    digitado.produtos,
+    contador.produtos,
     dia0.produtos,
   );
 
   const semBarbeiro = barbeiroId === null;
   const nada = linhasServicos.length === 0 && linhasProdutos.length === 0;
+  // Sem saber o que já foi lançado não dá para somar: ver `lerRegistroManual`.
+  const travado = jaLancado === undefined || salvando;
 
-  function mudar(grupo: Aba, id: string, bruto: string) {
-    const campo = grupo === "servicos" ? "servicos" : "produtos";
-    setDigitado((atual) => ({
-      ...atual,
-      [campo]: { ...atual[campo], [id]: quantidadeDigitada(bruto) },
-    }));
+  // Contagem de outro barbeiro ou de outro dia que ninguém lançou. Sem isto
+  // ela ficaria esquecida atrás do seletor.
+  const outrasPendentes = pendentes.flatMap((p) => {
+    if (p.dia === dia && p.barbeiroId === barbeiroId) return [];
+    const nome =
+      p.barbeiroId === null
+        ? "Balcão"
+        : barbeiros.find((b) => b.id === p.barbeiroId)?.nome;
+    if (!nome) return [];
+    return [
+      {
+        ...p,
+        rotulo: p.dia === hojeNaBarbearia() ? nome : `${nome} · ${diaEMes(p.dia)}`,
+      },
+    ];
+  });
+
+  function mudar(grupo: Aba, id: string, quantidade: number) {
+    contar(
+      dia,
+      barbeiroId,
+      grupo === "servicos" ? "servicos" : "produtos",
+      id,
+      quantidade,
+    );
   }
 
-  function salvar() {
+  function lancar() {
     iniciarSalvamento(async () => {
-      const resultado = await salvarRegistroManual({
-        data: dia,
-        barbeiroId,
-        servicos: linhasServicos,
-        produtos: linhasProdutos,
-      });
+      try {
+        // Lê o dia de novo antes de somar: outro aparelho pode ter lançado,
+        // ou o próprio lançamento pode ter entrado com a resposta perdida na
+        // rede. Somar em cima de número velho apaga ou conta em dobro.
+        const agora = await clienteDeCache.fetchQuery({
+          ...diaLancado,
+          staleTime: 0,
+        });
 
-      if (!resultado.ok) {
+        if (
+          lancadoMudou(linhasServicos, dia0.servicos, agora.servicos) ||
+          lancadoMudou(linhasProdutos, dia0.produtos, agora.produtos)
+        ) {
+          avisar({
+            tom: "aviso",
+            titulo: "Esse dia já recebeu outro lançamento",
+            descricao:
+              "Atualizei o que já foi lançado. Confira antes de lançar de novo, para não contar em dobro.",
+          });
+          return;
+        }
+
+        const resultado = await salvarRegistroManual({
+          data: dia,
+          barbeiroId,
+          servicos: linhasServicos,
+          produtos: linhasProdutos,
+        });
+
+        if (!resultado.ok) {
+          avisar({
+            tom: "erro",
+            titulo: "Não consegui lançar",
+            descricao: resultado.erro,
+          });
+          return;
+        }
+
+        zerar(dia, barbeiroId);
+
+        // O dashboard inteiro muda de número, e o estoque junto. Invalidar e
+        // não `router.refresh()`: o React Query já sabe quem depende do quê.
+        await Promise.all([
+          clienteDeCache.invalidateQueries({ queryKey: chaves.dashboard.todas }),
+          clienteDeCache.invalidateQueries({ queryKey: chaves.estoque.todas }),
+        ]);
+
+        avisar({
+          tom: "sucesso",
+          titulo: "Lançado no dashboard",
+          descricao: resumoDoLancamento(
+            totalServicos.quantidade,
+            totalProdutos.quantidade,
+          ),
+        });
+
+        aoMudarAberto(false);
+      } catch (causa) {
+        // A requisição não completou. Sem este `catch` o erro subiria da
+        // transição para a tela de erro, com o contador escondido atrás.
+        console.error("[BARBOS] o lançamento não completou:", causa);
         avisar({
           tom: "erro",
           titulo: "Não consegui lançar",
-          descricao: resultado.erro,
+          descricao:
+            "Não consegui falar com o servidor. O contador continua salvo: tente de novo.",
         });
-        return;
       }
-
-      // O dashboard inteiro muda de número, e o estoque junto. Invalidar e
-      // não `router.refresh()`: o React Query já sabe quem depende do quê.
-      await Promise.all([
-        clienteDeCache.invalidateQueries({ queryKey: chaves.dashboard.todas }),
-        clienteDeCache.invalidateQueries({ queryKey: chaves.estoque.todas }),
-      ]);
-
-      avisar({
-        tom: "sucesso",
-        titulo: "Dia lançado",
-        descricao: resumoDoLancamento(resultado.cortes, resultado.itens),
-      });
-
-      aoMudarAberto(false);
     });
   }
 
@@ -228,9 +330,9 @@ export function DialogoRegistroManual({
         <>
           <div className="mr-auto flex min-w-0 flex-col gap-1">
             <p className="text-sm">
-              <span className="text-muted-foreground">Total do dia: </span>
+              <span className="text-muted-foreground">A lançar: </span>
               <span className="font-semibold tabular-nums">
-                {moeda(totalServicos + totalProdutos)}
+                {moeda(totalServicos.centavos + totalProdutos.centavos)}
               </span>
             </p>
             {faltas.length > 0 ? (
@@ -247,8 +349,8 @@ export function DialogoRegistroManual({
           <Button
             type="button"
             size="lg"
-            onClick={salvar}
-            disabled={salvando || nada || faltas.length > 0}
+            onClick={lancar}
+            disabled={travado || nada || faltas.length > 0}
           >
             {salvando ? "Lançando…" : "Lançar no dashboard"}
           </Button>
@@ -298,6 +400,69 @@ export function DialogoRegistroManual({
             </SelectConteudo>
           </Select>
         </Campo>
+
+        {/* Contagem esquecida de ontem reabre aqui: sem o aviso, o corte de
+            hoje entraria no dia errado. */}
+        {dia !== "" && dia !== hojeNaBarbearia() ? (
+          <Alerta
+            tom="aviso"
+            titulo={`Esta contagem é do dia ${diaEMes(dia)}, não de hoje`}
+            className="sm:col-span-2"
+            acao={
+              <Button
+                type="button"
+                variant="outline"
+                disabled={salvando}
+                onClick={() => setDia(hojeNaBarbearia())}
+              >
+                Ir para hoje
+              </Button>
+            }
+          >
+            O que você contar aqui entra nesse dia.
+          </Alerta>
+        ) : null}
+
+        {outrasPendentes.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <p className="text-sm text-muted-foreground">Falta lançar:</p>
+            {outrasPendentes.map((p) => (
+              <Button
+                key={`${p.dia}|${p.barbeiroId}`}
+                type="button"
+                variant="outline"
+                disabled={salvando}
+                onClick={() => {
+                  setDia(p.dia);
+                  setBarbeiroId(p.barbeiroId);
+                }}
+              >
+                {p.rotulo}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+
+        {leituraFalhou && jaLancado === undefined ? (
+          <Alerta
+            titulo="Não consegui ler esse dia"
+            className="sm:col-span-2"
+            acao={
+              <Button
+                type="button"
+                variant="outline"
+                disabled={lendoDia}
+                onClick={() => lerDeNovo()}
+              >
+                {lendoDia ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+                Tentar de novo
+              </Button>
+            }
+          >
+            Sem saber o que já foi lançado, não dá para somar. Seu contador
+            continua salvo.
+          </Alerta>
+        ) : null}
       </div>
 
       <div className="grid min-h-[min(20rem,45dvh)] flex-1 sm:grid-cols-[11rem_minmax(0,1fr)]">
@@ -327,8 +492,8 @@ export function DialogoRegistroManual({
               {a.rotulo}
               <span className="ml-1.5 text-xs text-muted-foreground tabular-nums">
                 {a.id === "servicos"
-                  ? somar(servicos, digitado.servicos, dia0.servicos)
-                  : somar(produtos, digitado.produtos, dia0.produtos)}
+                  ? totalServicos.quantidade
+                  : totalProdutos.quantidade}
               </span>
             </button>
           ))}
@@ -338,28 +503,26 @@ export function DialogoRegistroManual({
           {aba === "servicos" ? (
             <Tabela
               itens={servicos}
-              digitado={digitado.servicos}
+              contador={contador.servicos}
               jaLancado={dia0.servicos}
-              carregando={lendoDia}
-              desabilitado={semBarbeiro}
+              travado={travado || semBarbeiro}
               aviso={
                 semBarbeiro
                   ? "Escolha um barbeiro acima para lançar serviços."
                   : null
               }
               vazio="Nenhum serviço ativo. Cadastre em Configurar agenda."
-              aoMudar={(id, v) => mudar("servicos", id, v)}
+              aoMudar={(id, n) => mudar("servicos", id, n)}
             />
           ) : (
             <Tabela
               itens={produtos}
-              digitado={digitado.produtos}
+              contador={contador.produtos}
               jaLancado={dia0.produtos}
-              carregando={lendoDia}
-              desabilitado={false}
+              travado={travado}
               aviso={null}
               vazio="Nenhum produto cadastrado. Cadastre em Estoque."
-              aoMudar={(id, v) => mudar("loja", id, v)}
+              aoMudar={(id, n) => mudar("loja", id, n)}
             />
           )}
         </div>
@@ -368,47 +531,34 @@ export function DialogoRegistroManual({
   );
 }
 
-function somar(
-  itens: ItemDoRegistro[],
-  digitado: Record<string, number>,
-  jaLancado: Record<string, number>,
-): number {
-  let total = 0;
-  for (const i of itens) {
-    total += quantidadeNaTela(i.id, digitado, jaLancado);
-  }
-  return total;
-}
-
-function resumoDoLancamento(cortes: number, itens: number): string {
+function resumoDoLancamento(servicos: number, produtos: number): string {
   const partes: string[] = [];
-  if (cortes > 0) {
-    partes.push(cortes === 1 ? "1 serviço" : `${cortes} serviços`);
+  if (servicos > 0) {
+    partes.push(servicos === 1 ? "1 serviço" : `${servicos} serviços`);
   }
-  if (itens > 0) {
-    partes.push(itens === 1 ? "1 produto" : `${itens} produtos`);
+  if (produtos > 0) {
+    partes.push(produtos === 1 ? "1 produto" : `${produtos} produtos`);
   }
-  return partes.length > 0 ? partes.join(" e ") : "Lançamento apagado.";
+  return partes.length > 0 ? `${partes.join(" e ")}.` : "O dia foi corrigido.";
 }
 
 function Tabela({
   itens,
-  digitado,
+  contador,
   jaLancado,
-  carregando,
-  desabilitado,
+  travado,
   aviso,
   vazio,
   aoMudar,
 }: {
   itens: ItemDoRegistro[];
-  digitado: Record<string, number>;
+  contador: Record<string, number>;
   jaLancado: Record<string, number>;
-  carregando: boolean;
-  desabilitado: boolean;
+  /** Lendo o dia, gravando, ou serviço sem barbeiro escolhido. */
+  travado: boolean;
   aviso: string | null;
   vazio: string;
-  aoMudar: (id: string, bruto: string) => void;
+  aoMudar: (id: string, quantidade: number) => void;
 }) {
   if (itens.length === 0) {
     return <p className="p-4 text-sm text-muted-foreground">{vazio}</p>;
@@ -424,31 +574,37 @@ function Tabela({
 
       <table className="w-full text-sm">
         <caption className="sr-only">
-          Quantidade lançada de cada item no dia
+          Contador de cada item, ainda não lançado
         </caption>
         <thead className="sticky top-0 z-10 bg-popover">
           <tr className="border-b border-border text-left">
             <th scope="col" className="px-4 py-2 font-medium">
               Item
             </th>
-            <th scope="col" className="px-2 py-2 text-right font-medium">
+            <th
+              scope="col"
+              className="hidden px-2 py-2 text-right font-medium sm:table-cell"
+            >
               Preço
             </th>
-            <th scope="col" className="w-24 px-4 py-2 text-right font-medium">
+            <th
+              scope="col"
+              className="w-px py-2 pr-4 text-center font-medium sm:pl-4"
+            >
               Quantos
             </th>
           </tr>
         </thead>
         <tbody>
           {itens.map((item) => {
-            const quantidade = quantidadeNaTela(item.id, digitado, jaLancado);
-            const faltou =
-              item.unidades !== null &&
-              quantidade > item.unidades + (jaLancado[item.id] ?? 0);
+            const quantidade = noContador(item.id, contador, jaLancado);
+            const lancado = jaLancado[item.id] ?? 0;
+            const { minimo, maximo } = limitesDoContador(lancado);
+            const faltou = item.unidades !== null && quantidade > item.unidades;
 
             return (
               <tr key={item.id} className="border-b border-border/60">
-                <td className="px-4 py-2">
+                <td className="py-2 pr-2 pl-4 wrap-anywhere sm:pr-4">
                   <label
                     htmlFor={`manual-${item.id}`}
                     className="block cursor-pointer"
@@ -459,31 +615,71 @@ function Tabela({
                         {item.detalhe}
                       </span>
                     ) : null}
+                    {/* No celular o preço desce para cá: com a coluna dele,
+                        os botões de − e + espremeriam o nome. */}
+                    <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">
+                      {moeda(item.precoCentavos)}
+                    </span>
+                    {lancado > 0 ? (
+                      <span className="block text-xs font-medium tabular-nums">
+                        {lancado === 1 ? "1 já lançado" : `${lancado} já lançados`}
+                        {quantidade !== 0 ? `, vai a ${lancado + quantidade}` : ""}
+                      </span>
+                    ) : null}
                   </label>
                 </td>
-                <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums text-muted-foreground">
+                <td className="hidden px-2 py-2 text-right whitespace-nowrap tabular-nums text-muted-foreground sm:table-cell">
                   {moeda(item.precoCentavos)}
                 </td>
-                <td className="px-4 py-2 text-right">
-                  <Input
-                    id={`manual-${item.id}`}
-                    // `inputMode` e não `type=number`: a rodinha do mouse
-                    // muda o valor de um `number` sem querer, e o teclado
-                    // do celular já vem numérico com isto.
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={3}
-                    value={quantidade === 0 ? "" : String(quantidade)}
-                    placeholder="0"
-                    disabled={desabilitado || carregando}
-                    aria-invalid={faltou || undefined}
-                    aria-label={`Quantos ${item.nome}`}
-                    onChange={(e) => aoMudar(item.id, e.target.value)}
-                    className={cn(
-                      "text-right tabular-nums",
-                      faltou && "border-destructive",
-                    )}
-                  />
+                <td className="py-2 pr-4 sm:pl-4">
+                  {/* Âmbar a pedido do Gabriel (19/12/2026): exceção à regra
+                      de um botão âmbar por tela. `tabIndex={-1}`: no teclado o
+                      Tab segue de campo em campo, como antes. */}
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      type="button"
+                      size="icon-lg"
+                      className="max-sm:w-11"
+                      aria-label={`Diminuir ${item.nome}`}
+                      tabIndex={-1}
+                      disabled={travado || quantidade <= minimo}
+                      onClick={() => aoMudar(item.id, quantidade - 1)}
+                    >
+                      <Minus />
+                    </Button>
+                    <Input
+                      id={`manual-${item.id}`}
+                      // `inputMode` e não `type=number`: a rodinha do mouse
+                      // muda o valor de um `number` sem querer, e o teclado
+                      // do celular já vem numérico com isto.
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={4}
+                      value={quantidade === 0 ? "" : String(quantidade)}
+                      placeholder="0"
+                      disabled={travado}
+                      aria-invalid={faltou || undefined}
+                      aria-label={`Quantos ${item.nome}`}
+                      onChange={(e) =>
+                        aoMudar(item.id, quantidadeDigitada(e.target.value))
+                      }
+                      className={cn(
+                        "w-12 shrink-0 px-1 text-center tabular-nums sm:w-14",
+                        faltou && "border-destructive",
+                      )}
+                    />
+                    <Button
+                      type="button"
+                      size="icon-lg"
+                      className="max-sm:w-11"
+                      aria-label={`Aumentar ${item.nome}`}
+                      tabIndex={-1}
+                      disabled={travado || quantidade >= maximo}
+                      onClick={() => aoMudar(item.id, quantidade + 1)}
+                    >
+                      <Plus />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             );
@@ -492,8 +688,8 @@ function Tabela({
       </table>
 
       <p className="px-4 py-3 text-xs text-muted-foreground">
-        Até {QUANTIDADE_MAXIMA} por linha. Deixar em branco apaga o
-        lançamento daquele item no dia.
+        O contador fica salvo neste aparelho até você lançar. Errou um
+        lançamento? Use o − abaixo de zero para tirar do dia.
       </p>
     </div>
   );

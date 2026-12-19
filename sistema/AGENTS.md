@@ -885,11 +885,23 @@ por barbeiro.
 
 #### Duas regras da mesa
 
-**CORRIGE, NÃO SOMA.** O modal pergunta "quantos ele fez no dia", e reabrir
-mostra o que já está lá. Trocar 5 por 6 deixa 6; o estoque anda só a
-DIFERENÇA. É a mesma forma da `ajustar_comanda` (0011), e pela mesma razão:
-somando, quem corrige 5 para 6 ficaria com 11, e o número errado só
-apareceria no fechamento do mês.
+**O CONTADOR SOMA; O BANCO CORRIGE.** Até 19/12/2026 o campo era o total do
+dia. A pedido do Gabriel virou contador: fica salvo ao fechar o modal, e
+"Lançar" soma ao dia e zera. Para o banco vai sempre o TOTAL (lançado +
+contador), porque a `registrar_dia_manual` substitui. Daí quatro cuidados:
+
+- `lerRegistroManual` devolve erro quando falha, nunca "dia vazio": somar
+  sobre um vazio falso apagaria o lançamento da manhã. Sem leitura, a mesa
+  fica travada.
+- Antes de gravar o dia é lido de novo. Mudou desde que a tela abriu (outro
+  aparelho, ou resposta perdida na rede), nada é gravado e a pessoa confere.
+- Só sobe o item que o contador mexeu; os outros não são reprecificados.
+- Corrigir lançamento errado é o − abaixo de zero, até zerar o dia.
+
+O contador mora no navegador (`lib/dashboard/contador-salvo.ts`), um por
+conta, dia e barbeiro, e está em `/cookies` como necessário. Não passa de um
+aparelho para outro. Contagem não lançada de outro barbeiro ou dia aparece em
+"Falta lançar".
 
 **Corte exige barbeiro; venda, não.** Corte sempre tem quem cortou. A
 geladeira do balcão é da loja e entra como avulsa, igual à do QR —

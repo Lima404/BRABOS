@@ -4,6 +4,7 @@ import { BotaoEscolherCookies } from "@/components/cookies/botao-escolher";
 import { Documento, LinkDoTexto, Secao } from "@/components/legal/texto";
 import { CATEGORIAS, COOKIE_DA_ESCOLHA, DIAS_DA_ESCOLHA } from "@/lib/cookies/categorias";
 import { COOKIE_PEDIU_RECUPERACAO, COOKIE_RECUPERACAO } from "@/lib/auth/recuperacao";
+import { CHAVE_DO_CONTADOR } from "@/lib/dashboard/registro-manual";
 import { VERSAO_COOKIES } from "@/lib/legal/documentos";
 
 export const metadata: Metadata = {
@@ -58,6 +59,13 @@ const NECESSARIOS: Item[] = [
     paraQue: "Evita recarregar a página sem parar quando o sistema é atualizado.",
     onde: "Armazenamento da aba",
     prazo: "Até fechar a aba",
+  },
+  {
+    nome: `${CHAVE_DO_CONTADOR}-…`,
+    paraQue:
+      "Guarda o contador do Registro manual até a barbearia lançar no dashboard.",
+    onde: "Armazenamento local",
+    prazo: "Até lançar ou limpar o navegador",
   },
 ];
 

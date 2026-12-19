@@ -41,7 +41,14 @@ import { mesPorExtenso, moeda } from "@/lib/formato";
  * o link pronto para o sócio e usar o botão voltar para desfazer — com o
  * filtro num `useState` o voltar saía do dashboard inteiro.
  */
-export function Dashboard({ mes }: { mes: string }) {
+export function Dashboard({
+  mes,
+  contaId,
+}: {
+  mes: string;
+  /** De quem é o contador do Registro manual guardado neste aparelho. */
+  contaId: string | null;
+}) {
   const cores = useCoresDoGrafico();
   const [filtrosAberto, setFiltrosAberto] = useState(false);
   const [registroAberto, setRegistroAberto] = useState(false);
@@ -294,6 +301,7 @@ export function Dashboard({ mes }: { mes: string }) {
       <ComparativoMeses meses={resumo.meses} />
 
       <DialogoRegistroManual
+        contaId={contaId}
         aberto={registroAberto}
         aoMudarAberto={setRegistroAberto}
       />

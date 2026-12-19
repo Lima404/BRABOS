@@ -7,15 +7,20 @@
  * `registros_servico_manual` e venda de verdade em `vendas` (migração
  * 0040).
  *
- * CORRIGE, NÃO SOMA. "5 cabelos" quer dizer "foram 5", não "mais 5". Quem
- * reabre o dia para trocar 5 por 6 espera 6, e é assim que a
- * `registrar_dia_manual` grava — mesma forma da `ajustar_comanda`.
+ * O CONTADOR SOMA; O BANCO CORRIGE. Na tela, "+3" quer dizer mais 3 sobre o
+ * que já foi lançado no dia, e lançar zera o contador (pedido do Gabriel,
+ * 19/12/2026). Para o banco vai sempre o TOTAL do dia (lançado + contador),
+ * porque a `registrar_dia_manual` substitui. Contador negativo tira do dia:
+ * é assim que se corrige um lançamento errado.
  */
 
 /** Teto por linha. O mesmo CHECK existe no banco. */
 export const QUANTIDADE_MAXIMA = 999;
 
-/** O que já foi lançado naquele dia, por id. */
+/** Onde o contador fica no navegador (`contador-salvo.ts`). Também em `/cookies`. */
+export const CHAVE_DO_CONTADOR = "barbos-registro-manual";
+
+/** Quantidades por id: o que já foi lançado num dia, ou o que está no contador. */
 export type QuantidadesDoDia = {
   servicos: Record<string, number>;
   produtos: Record<string, number>;
@@ -40,71 +45,80 @@ export type ItemDoRegistro = {
 export type LinhaLancada = { id: string; quantidade: number };
 
 /**
- * O que o usuário digitou vira número.
- *
- * Campo vazio é zero, e não "não mexeu": apagar o número é como se tira um
- * lançamento errado. Quem não quis mexer simplesmente não digitou nada, e
- * aí nem passa por aqui.
+ * O que o usuário digitou vira número. Vazio é zero. O sinal de menos vale:
+ * é o contador abaixo de zero, que tira do que já foi lançado.
  */
 export function quantidadeDigitada(bruto: string): number {
   const digitos = bruto.replace(/\D/g, "").slice(0, 3);
   if (digitos === "") return 0;
-  return Math.min(Number(digitos), QUANTIDADE_MAXIMA);
+  const n = Math.min(Number(digitos), QUANTIDADE_MAXIMA);
+  return bruto.trim().startsWith("-") ? -n : n;
 }
 
-/**
- * O valor que a célula mostra: o que foi digitado agora, senão o que já
- * estava lançado, senão zero.
- *
- * Esta ordem é o que permite não copiar a resposta do banco para dentro de
- * um estado. Espelhar daria o bug clássico: a resposta chega depois do
- * primeiro quadro e sobrescreve o número que a pessoa acabou de digitar.
- */
-export function quantidadeNaTela(
+/** Até onde o contador vai: o dia não fica negativo nem passa do teto. */
+export function limitesDoContador(lancado: number): {
+  minimo: number;
+  maximo: number;
+} {
+  return { minimo: 0 - lancado, maximo: QUANTIDADE_MAXIMA - lancado };
+}
+
+/** O contador do item, dentro dos limites. */
+export function noContador(
   id: string,
-  digitado: Record<string, number>,
+  contador: Record<string, number>,
   jaLancado: Record<string, number>,
 ): number {
-  return digitado[id] ?? jaLancado[id] ?? 0;
+  const { minimo, maximo } = limitesDoContador(jaLancado[id] ?? 0);
+  return Math.min(Math.max(contador[id] ?? 0, minimo), maximo);
 }
 
 /**
- * O que vai para o banco.
- *
- * Linha zerada que NUNCA esteve lançada fica de fora — mandar quarenta
- * zeros só para o banco apagar quarenta linhas que não existem é trabalho
- * à toa, e no caso da loja chega a criar uma venda vazia para apagar em
- * seguida. Zero que JÁ esteve lançado vai, porque é ele que apaga.
+ * O que vai para o banco: só o item que o contador mexeu, com o TOTAL do
+ * dia. Item de fora da lista o banco não toca — e assim um serviço lançado
+ * de manhã não é reprecificado pelo lançamento da tarde.
  */
 export function linhasParaSalvar(
   itens: ItemDoRegistro[],
-  digitado: Record<string, number>,
+  contador: Record<string, number>,
   jaLancado: Record<string, number>,
 ): LinhaLancada[] {
-  const linhas: LinhaLancada[] = [];
-
-  for (const item of itens) {
-    const quantidade = quantidadeNaTela(item.id, digitado, jaLancado);
-    const antes = jaLancado[item.id] ?? 0;
-    if (quantidade === 0 && antes === 0) continue;
-    linhas.push({ id: item.id, quantidade });
-  }
-
-  return linhas;
+  return itens.flatMap((item) => {
+    const n = noContador(item.id, contador, jaLancado);
+    return n === 0
+      ? []
+      : [{ id: item.id, quantidade: (jaLancado[item.id] ?? 0) + n }];
+  });
 }
 
-/** Quanto o que está na tela soma, em centavos. */
-export function totalLancado(
+/** Quanto o contador soma, em unidades e em centavos. */
+export function totalDoContador(
   itens: ItemDoRegistro[],
-  digitado: Record<string, number>,
+  contador: Record<string, number>,
   jaLancado: Record<string, number>,
-): number {
-  let total = 0;
+): { quantidade: number; centavos: number } {
+  let quantidade = 0;
+  let centavos = 0;
   for (const item of itens) {
-    total +=
-      item.precoCentavos * quantidadeNaTela(item.id, digitado, jaLancado);
+    const n = noContador(item.id, contador, jaLancado);
+    quantidade += n;
+    centavos += item.precoCentavos * n;
   }
-  return total;
+  return { quantidade, centavos };
+}
+
+/**
+ * O lançado que a tela mostrava ainda vale para as linhas que vão subir?
+ *
+ * Diferente = outro aparelho lançou no meio, ou o próprio lançamento entrou
+ * e a resposta se perdeu na rede. Somar por cima contaria duas vezes.
+ */
+export function lancadoMudou(
+  linhas: LinhaLancada[],
+  naTela: Record<string, number>,
+  agora: Record<string, number>,
+): boolean {
+  return linhas.some((l) => (naTela[l.id] ?? 0) !== (agora[l.id] ?? 0));
 }
 
 export type FaltaNaPrateleira = {
@@ -121,27 +135,17 @@ export type FaltaNaPrateleira = {
  * tela pode estar velho — o QR da loja vende sozinho enquanto o modal está
  * aberto.
  *
- * O disponível soma de volta o que já estava lançado NESTE dia, porque
- * essas unidades já saíram do estoque: corrigir 10 para 8 devolve 2, não
- * pede mais 8.
+ * Só o contador conta: o que já foi lançado no dia já saiu da prateleira.
  */
 export function faltaNaPrateleira(
   produtos: ItemDoRegistro[],
-  digitado: Record<string, number>,
+  contador: Record<string, number>,
   jaLancado: Record<string, number>,
 ): FaltaNaPrateleira[] {
-  const faltas: FaltaNaPrateleira[] = [];
-
-  for (const p of produtos) {
-    if (p.unidades === null) continue;
-
-    const pedido = quantidadeNaTela(p.id, digitado, jaLancado);
-    const disponivel = p.unidades + (jaLancado[p.id] ?? 0);
-
-    if (pedido > disponivel) {
-      faltas.push({ nome: p.nome, pedido, disponivel });
-    }
-  }
-
-  return faltas;
+  return produtos.flatMap((p) => {
+    const pedido = noContador(p.id, contador, jaLancado);
+    return p.unidades !== null && pedido > p.unidades
+      ? [{ nome: p.nome, pedido, disponivel: p.unidades }]
+      : [];
+  });
 }

@@ -8,7 +8,7 @@
  */
 export const VERSAO_TERMOS = "2026-11-30";
 export const VERSAO_PRIVACIDADE = "2026-11-30";
-export const VERSAO_COOKIES = "2026-11-30";
+export const VERSAO_COOKIES = "2026-12-19";
 
 /**
  * O que a caixa do cadastro envia. O servidor compara com o que está valendo

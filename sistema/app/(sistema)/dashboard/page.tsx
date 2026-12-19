@@ -8,6 +8,7 @@ import {
   intervaloDoFiltro,
 } from "@/lib/dashboard/filtros";
 import { listarBarbeiros } from "@/lib/barbearia/repositorio";
+import { obterSessao } from "@/lib/conta";
 import { obterResumoDashboard } from "@/lib/dashboard/repositorio";
 import { chaves, obterQueryClient } from "@/lib/query";
 import { hojeNaBarbearia } from "@/lib/formato";
@@ -38,7 +39,8 @@ export default async function DashboardPage({
   const intervalo = intervaloDoFiltro(filtro, mes);
   const queryClient = obterQueryClient();
 
-  await Promise.all([
+  const [{ barbearia }] = await Promise.all([
+    obterSessao(),
     queryClient.prefetchQuery({
       queryKey: chaves.dashboard.resumo(chaveDoIntervalo(intervalo)),
       queryFn: () => obterResumoDashboard(intervalo),
@@ -54,7 +56,7 @@ export default async function DashboardPage({
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <Dashboard mes={mes} />
+      <Dashboard mes={mes} contaId={barbearia?.id ?? null} />
     </HydrationBoundary>
   );
 }
