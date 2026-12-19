@@ -1,4 +1,5 @@
 import { DIAS_SEMANA } from "@/lib/agenda/tipos";
+import { diaDaSemana } from "@/lib/formato";
 
 /**
  * Horário fixo (migração 0051): "toda quinta às 18h é do João".
@@ -67,12 +68,6 @@ export type HorarioFixo = {
   pausado: boolean;
   pulos: PuloDoFixo[];
 };
-
-/** 0 = domingo. Sem fuso: a data é um dia de calendário. */
-function diaDaSemana(data: string): number {
-  const [a, m, d] = data.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
-}
 
 /** "Toda quinta-feira" / "Todo sábado" / "Quinta-feira, a cada 2 semanas". */
 export function quandoRepete(data: string, intervalo: IntervaloDoFixo): string {

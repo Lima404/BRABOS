@@ -1433,6 +1433,12 @@ No `.fc-non-business` ela ficaria idêntica a um domingo, e "fechei neste
 feriado" viraria "nunca abro nesse dia". A hachura é mais densa e o rótulo
 "Folga" fica escrito na célula — nunca só o cinza.
 
+**Na tela pública, dia fechado troca os horários por "Fechado nesse dia"** —
+folga e dia da semana sem atendimento, do mesmo jeito. Até 19/12/2026 o dia
+da semana passava: o cliente via todos os horários e só levava a recusa do
+banco depois de confirmar. Quem responde é `atendeNoDiaDaSemana`, e quem
+barra continua sendo a RPC.
+
 **A tela pública recebe um booleano, não a lista.** `agenda_publica` devolve
 `folga` do dia consultado. Mandar as folgas do mês contaria pra fora quando a
 barbearia está vazia, e quem abre o link não tem o que fazer com isso.

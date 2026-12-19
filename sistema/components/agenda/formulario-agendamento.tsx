@@ -39,6 +39,7 @@ import {
 } from "@/lib/clientes/tipos";
 import {
   agoraNaBarbearia,
+  diaComSemana,
   digitosDoTelefone,
   duracaoPorExtenso,
   ehHoje,
@@ -133,6 +134,7 @@ export function FormularioAgendamento({
   servicos,
   configuracao,
   ocupacao,
+  diaFechado = false,
   erro,
   aoSalvar,
 }: {
@@ -193,6 +195,12 @@ export function FormularioAgendamento({
    * faixa nunca discordarem sobre o que está livre.
    */
   ocupacao: Agendamento[];
+  /**
+   * Só a página pública usa: a barbearia não abre na data escolhida. O aviso
+   * ocupa o LUGAR dos horários — oferecer a lista e recusar no fim fazia o
+   * cliente preencher tudo à toa.
+   */
+  diaFechado?: boolean;
   erro: string | null;
   aoSalvar: (dados: DadosAgendamento) => void;
 }) {
@@ -632,42 +640,52 @@ export function FormularioAgendamento({
             aria-label="Data"
             required
           />
-          <Select value={horario || undefined} onValueChange={aoMudarHorario}>
-            <SelectGatilho
-              id="agendamento-horario"
-              aria-label="Horário de início"
-            >
-              <SelectValor placeholder="Horário" />
-            </SelectGatilho>
-            <SelectConteudo>
-              {opcoes.map((h) => (
-                <SelectItem key={h} value={h}>
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span data-numero>{h}</span>
-                    {forasteiro && h === horario ? (
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {etiquetaDoForasteiro}
+          {diaFechado ? (
+            <div role="status" className="sm:col-span-2">
+              <Alerta tom="aviso" titulo="Fechado nesse dia">
+                {diaComSemana(data)}: a barbearia não abre. Escolha outra data.
+              </Alerta>
+            </div>
+          ) : (
+            <>
+              <Select value={horario || undefined} onValueChange={aoMudarHorario}>
+                <SelectGatilho
+                  id="agendamento-horario"
+                  aria-label="Horário de início"
+                >
+                  <SelectValor placeholder="Horário" />
+                </SelectGatilho>
+                <SelectConteudo>
+                  {opcoes.map((h) => (
+                    <SelectItem key={h} value={h}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span data-numero>{h}</span>
+                        {forasteiro && h === horario ? (
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            {etiquetaDoForasteiro}
+                          </span>
+                        ) : null}
                       </span>
-                    ) : null}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectConteudo>
-          </Select>
+                    </SelectItem>
+                  ))}
+                </SelectConteudo>
+              </Select>
 
-          {/* Não é campo: é resultado. Antes era um `input` desabilitado, o
-              que promete edição e nega no mesmo gesto. */}
-          <p
-            id="agendamento-fim"
-            className="flex h-12 items-center rounded-lg border border-dashed border-border bg-secondary/30 px-3 text-base text-muted-foreground"
-          >
-            <span className="shrink-0 text-sm">até&nbsp;</span>
-            <span data-numero className="truncate">
-              {fim || "--:--"}
-            </span>
-          </p>
+              {/* Não é campo: é resultado. Antes era um `input` desabilitado, o
+                  que promete edição e nega no mesmo gesto. */}
+              <p
+                id="agendamento-fim"
+                className="flex h-12 items-center rounded-lg border border-dashed border-border bg-secondary/30 px-3 text-base text-muted-foreground"
+              >
+                <span className="shrink-0 text-sm">até&nbsp;</span>
+                <span data-numero className="truncate">
+                  {fim || "--:--"}
+                </span>
+              </p>
+            </>
+          )}
         </div>
-        {daGrade.length === 0 ? (
+        {diaFechado ? null : daGrade.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nenhum horário do dia comporta esse serviço inteiro
             {escolhido ? ` (${duracaoPorExtenso(escolhido.duracaoMin)})` : ""}.

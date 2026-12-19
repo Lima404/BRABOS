@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarPlus, Loader2, MessageCircle } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarPlus,
+  CalendarX,
+  Loader2,
+  MessageCircle,
+} from "lucide-react";
 
 import {
   agendarPeloLink,
@@ -17,8 +23,9 @@ import {
 import { LinhaDoTempoDia } from "@/components/agenda/linha-do-tempo-dia";
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
+import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { conflitoCom } from "@/lib/agenda/conflitos";
-import { proximoHorarioLivre } from "@/lib/agenda/horarios";
+import { atendeNoDiaDaSemana, proximoHorarioLivre } from "@/lib/agenda/horarios";
 import type { DadosAgendamento } from "@/app/(sistema)/agenda/acoes";
 import {
   ocupadoComoAgendamento,
@@ -111,6 +118,10 @@ export function AgendarPublico({
   // não dizer nada, então o aviso espera a resposta chegar.
   const ehFolga = agenda.folga && !isFetching;
 
+  // O dia da semana não espera busca nenhuma: a configuração já está aqui.
+  const fechado =
+    ehFolga || !atendeNoDiaDaSemana(data, agenda.configuracao);
+
   const servico = useMemo(
     () => agenda.servicos.find((s) => s.id === servicoId),
     [agenda.servicos, servicoId],
@@ -150,7 +161,7 @@ export function AgendarPublico({
       setErro("Escolha o serviço.");
       return;
     }
-    if (ehFolga) {
+    if (fechado) {
       setErro("A barbearia não abre nesse dia. Escolha outra data.");
       return;
     }
@@ -410,6 +421,7 @@ export function AgendarPublico({
           servicos={agenda.servicos}
           configuracao={agenda.configuracao}
           ocupacao={ocupados}
+          diaFechado={fechado}
           erro={erro}
           aoSalvar={enviar}
         />
@@ -419,7 +431,7 @@ export function AgendarPublico({
           size="lg"
           form={ID_FORMULARIO_AGENDAMENTO}
           className="mt-5 w-full sm:w-auto"
-          disabled={pendente || agenda.servicos.length === 0 || ehFolga}
+          disabled={pendente || agenda.servicos.length === 0 || fechado}
         >
           {pendente ? <Loader2 className="animate-spin" /> : <CalendarPlus />}
           Confirmar horário
@@ -434,13 +446,6 @@ export function AgendarPublico({
             Política de Privacidade
           </Link>
         </p>
-
-        {ehFolga ? (
-          <Alerta tom="aviso" titulo="Fechado nesse dia" className="mt-4">
-            A barbearia não abre em {diaComSemana(data)}. Escolha outra data no
-            campo acima.
-          </Alerta>
-        ) : null}
 
         {agenda.servicos.length === 0 ? (
           <Alerta tom="aviso" className="mt-4">
@@ -458,16 +463,25 @@ export function AgendarPublico({
           tela pública. De `lg` pra cima continua painel de altura fixa, com
           a faixa rolando por dentro. */}
       <div className="flex flex-col rounded-lg border border-border lg:max-h-[34rem] lg:overflow-hidden">
-        <LinhaDoTempoDia
-          data={data}
-          horario={horario}
-          duracaoMin={servico?.duracaoMin ?? 30}
-          agendamentos={ocupados}
-          configuracao={agenda.configuracao}
-          servico={servico}
-          aoEscolherHorario={setHorario}
-        />
-        {isFetching ? (
+        {fechado ? (
+          <EstadoVazio
+            icone={CalendarX}
+            titulo="Sem horários nesse dia"
+            descricao="Escolha outra data para ver os horários livres."
+            className="border-0"
+          />
+        ) : (
+          <LinhaDoTempoDia
+            data={data}
+            horario={horario}
+            duracaoMin={servico?.duracaoMin ?? 30}
+            agendamentos={ocupados}
+            configuracao={agenda.configuracao}
+            servico={servico}
+            aoEscolherHorario={setHorario}
+          />
+        )}
+        {isFetching && !fechado ? (
           <p
             role="status"
             className="border-t border-border px-4 py-2 text-xs text-muted-foreground"

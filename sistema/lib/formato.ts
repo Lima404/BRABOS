@@ -121,6 +121,12 @@ export function mesPorExtenso(mes: string): string {
   return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} ${ano}`;
 }
 
+/** 0 = domingo. Sem fuso: a data é um dia de calendário. */
+export function diaDaSemana(data: string): number {
+  const [a, m, d] = data.split("-").map(Number);
+  return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+}
+
 /** "Quinta, 03 de setembro" a partir de AAAA-MM-DD. */
 export function diaComSemana(data: string): string {
   const texto = new Date(`${data}T12:00:00`).toLocaleDateString("pt-BR", {

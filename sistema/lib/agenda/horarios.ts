@@ -7,6 +7,7 @@ import {
   type TurnoHorario,
 } from "@/lib/agenda/tipos";
 import type { Agendamento } from "@/lib/agenda/tipos";
+import { diaDaSemana } from "@/lib/formato";
 
 /**
  * De quanto em quanto tempo um horário pode começar — a GRADE da agenda.
@@ -84,6 +85,18 @@ export function lacunasDoDia(config: ConfiguracaoAgenda): TurnoHorario[] {
     if (abre > fecha) lacunas.push({ abre: fecha, fecha: abre });
   }
   return lacunas;
+}
+
+/**
+ * A barbearia abre nesse dia da SEMANA? Folga é outra pergunta, e não está
+ * aqui. Data vazia (campo limpo) responde que sim: ainda não há dia para
+ * dizer que está fechado.
+ */
+export function atendeNoDiaDaSemana(
+  data: string,
+  config: ConfiguracaoAgenda,
+): boolean {
+  return !data || config.diasAtendimento.includes(diaDaSemana(data));
 }
 
 /** O atendimento inteiro cabe em algum turno (ou no intervalo único)? */
