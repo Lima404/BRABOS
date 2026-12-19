@@ -1,0 +1,17 @@
+{
+  "versao": "1.0.5",
+  "titulo": "Correção no agendamento online pelo iPhone",
+  "texto": "Corrigimos uma tela de erro que aparecia para alguns clientes logo depois de marcar horário pelo link. O horário já tinha entrado na agenda, mas a tela dava a entender que não.",
+  "secoes": [
+    {
+      "titulo": "Agendamento online",
+      "texto": "### Tela de erro no iPhone\n\nDepois de confirmar o horário, alguns clientes viam \"Não foi possível abrir esta tela\". O horário já estava gravado na sua agenda. Agora aparece \"Horário marcado\", como deve ser.\n\nSe um cliente contou que deu erro ao marcar, procure o nome dele na agenda antes de marcar de novo.\n\n### Páginas traduzidas\n\nO tradutor automático do navegador podia travar a tela na hora de confirmar. O BARBOS agora pede ao navegador para não traduzir.",
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    },
+    {
+      "titulo": "Agenda e loja no celular",
+      "texto": "### O aviso de cookies saiu da frente\n\nNo celular, o aviso de cookies cobria o botão \"Novo agendamento\" da agenda e o \"Ver pedido\" da loja até a pessoa responder. Agora ele fica acima dos botões."
+    }
+  ]
+}
