@@ -1,0 +1,13 @@
+{
+  "versao": "1.0.6",
+  "titulo": "Dia fechado avisa na hora no link de agendamento",
+  "texto": "Quando o cliente escolhe um dia em que a barbearia não abre, o link de agendamento avisa logo na escolha da data.",
+  "secoes": [
+    {
+      "titulo": "Agendamento online",
+      "texto": "### Fechado nesse dia\n\nAntes, o link mostrava todos os horários mesmo nos dias da semana em que você não atende, e só recusava no final. Agora o aviso \"Fechado nesse dia\" aparece no lugar dos horários, e o cliente já escolhe outra data.\n\nVale para os dias da semana em que você não atende e para as folgas. Os dois ficam em Configurar agenda.\n\nNa sua agenda nada muda: você continua marcando como antes.",
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
+    }
+  ]
+}
