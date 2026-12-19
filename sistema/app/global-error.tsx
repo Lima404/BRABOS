@@ -42,7 +42,7 @@ export default function ErroGlobal({
   }, []);
 
   return (
-    <html lang="pt-BR" className={`${CLASSES_DAS_FONTES} h-full`}>
+    <html lang="pt-BR" translate="no" className={`${CLASSES_DAS_FONTES} h-full`}>
       <body className="flex min-h-full flex-col">
         <title>BARBOS</title>
         <div className="faixa-barbearia" aria-hidden="true" />

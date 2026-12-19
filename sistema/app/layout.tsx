@@ -25,6 +25,8 @@ export const metadata: Metadata = {
   description:
     "Gestão de agenda, serviços e estoque para barbearias. Sai do caderno.",
   applicationName: "BARBOS",
+  // O par do `translate="no"` do <html>, para o Chrome nem oferecer.
+  other: { google: "notranslate" },
   icons: {
     icon: [{ url: "/marca/favicon-32.png", sizes: "32x32", type: "image/png" }],
     apple: [{ url: "/marca/icone-192.png", sizes: "192x192" }],
@@ -44,8 +46,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // `translate="no"`: o tradutor do navegador troca os textos por baixo do
+    // React, e a próxima mudança na tela estoura ("insertBefore"…) e cai em
+    // "Não foi possível abrir esta tela".
     <html
       lang="pt-BR"
+      translate="no"
       className={`${CLASSES_DAS_FONTES} h-full`}
       suppressHydrationWarning
     >
