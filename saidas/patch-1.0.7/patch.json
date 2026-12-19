@@ -1,0 +1,17 @@
+{
+  "versao": "1.0.7",
+  "titulo": "Registro manual virou contador",
+  "texto": "Agora dá para contar os serviços e produtos ao longo do dia com os botões − e +. O contador fica salvo, e você lança no dashboard quando quiser.",
+  "secoes": [
+    {
+      "titulo": "Registro manual",
+      "texto": "### Botões de − e +\n\nCada serviço e cada produto tem um botão de − e um de +. Terminou um corte, toque no +. Digitar o número continua funcionando.\n\n### O contador fica salvo\n\nPode fechar a janela, trocar de tela ou sair do BARBOS: a contagem continua lá. Cada barbeiro tem a sua, e o que ainda não foi lançado aparece em \"Falta lançar\".\n\nA contagem fica no aparelho em que você contou. Ela só aparece nos outros depois de lançada.",
+      "link": "/dashboard",
+      "link_rotulo": "Abrir o dashboard"
+    },
+    {
+      "titulo": "O que muda ao lançar",
+      "texto": "### Lançou, zerou\n\nO botão \"Lançar no dashboard\" soma a contagem ao dia e zera o contador. Antes, o número do campo era o total do dia; agora é o que falta lançar.\n\nExemplo: você lançou 5 cabelos de manhã e contou mais 3 à tarde. Lance os 3, e o dia fica com 8. Embaixo do nome aparece quantos já foram lançados.\n\n### Lançou errado?\n\nAbra o mesmo dia e o mesmo barbeiro e toque no − até ficar abaixo de zero. Com −1, ao lançar, sai 1 do dia."
+    }
+  ]
+}
