@@ -1276,6 +1276,13 @@ WhatsApp, pessoa que volta sem mandar, ou navegador que segura a
 navegação precisam de um jeito de tentar de novo. Redirecionamento
 automático sem saída é armadilha.
 
+**`agendarPeloLink` não chama `revalidatePath`, e não pode voltar a
+chamar.** Com ele a resposta da ação traz a página inteira de novo, o
+salto para o WhatsApp corta essa resposta no meio, e o Safari transforma o
+corte em erro: a pessoa via "Não foi possível abrir esta tela" com o
+horário JÁ marcado. Medido em 19/12/2026 no motor do iPhone: 4 de 4 com
+ele, 0 de 9 sem ele. No Android não acontecia.
+
 **O telefone passou a ser público na tela de agendar (0036).** A view da
 loja continua sem ele; só `agenda_publica` o entrega, porque sem número
 não há para onde redirecionar. Decisão do Gabriel em 23/10/2026, com a

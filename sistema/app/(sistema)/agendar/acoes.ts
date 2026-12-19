@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 
 import { criarClienteServidor } from "@/lib/supabase/servidor";
@@ -159,9 +158,12 @@ export async function agendarPeloLink(entrada: {
       after(() => avisarAgendamento(resposta.agendamentoId!));
     }
 
-    // A dona vê o horário novo na agenda dela sem precisar recarregar na mão.
-    revalidatePath("/agenda");
-    revalidatePath(`/agendar/${slug}`);
+    // SEM `revalidatePath` AQUI, E É DE PROPÓSITO. Com ele a resposta desta
+    // ação traz a página inteira de novo, e a tela pula para o WhatsApp antes
+    // de ela terminar de chegar. O Safari trata o corte como erro ("Load
+    // failed") e a pessoa via "Não foi possível abrir esta tela" com o horário
+    // JÁ marcado (19/12/2026). Não faz falta: as duas telas são dinâmicas, e
+    // quem atualiza o dia na tela é o React Query.
 
     return { ok: true, data: entrada.data, horario: entrada.horario };
   } catch (erro) {
