@@ -23,6 +23,10 @@ import { aoPedirEscolha, guardarEscolha, useEscolha } from "@/lib/cookies/consen
  *   responde, nada opcional é gravado.
  * - **`sticky`, não `fixed`**: no fim da página o cartão ocupa o próprio
  *   lugar, então nunca esconde o botão de um formulário.
+ * - **Para em cima da barra fixa do rodapé**, onde houver uma (agenda no
+ *   celular, pedido da loja): a regra é `.aviso-de-cookies`, no
+ *   `globals.css`. Cobrindo a barra, ele tirava o "Novo agendamento" de
+ *   quem ainda não tinha respondido. Barra fixa nova leva a classe.
  * - Nasce só depois de hidratar, porque quem sabe da escolha é o navegador:
  *   ler o cookie no servidor tornaria dinâmica toda página do sistema.
  */
@@ -68,7 +72,7 @@ export function AvisoDeCookies() {
   return (
     <>
       {escolha.estado === "pendente" ? (
-        <div className="sticky bottom-0 z-30 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+        <div className="aviso-de-cookies sticky z-30 flex justify-center p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
           <section
             aria-labelledby={idDoTitulo}
             className="flex w-full max-w-4xl flex-col gap-4 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg sm:p-5 lg:flex-row lg:items-center lg:gap-6"

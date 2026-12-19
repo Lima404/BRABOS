@@ -525,3 +525,23 @@
   width: 0;
   height: 0;
 }
+
+/* O aviso de cookies cola no rodapé, mas PARA EM CIMA da barra de ação fixa.
+   Cobrindo a barra ele escondia o "Novo agendamento" no celular até a pessoa
+   responder. Barra fixa nova leva uma destas classes:
+   `barra-fixa` (toda largura) ou `barra-fixa-celular` (some em `sm`).
+   A altura é a da barra: borda + respiro + botão de 48px + área segura. */
+.aviso-de-cookies {
+  --altura-da-barra: calc(
+    1px + 1rem + 3rem + max(1rem, env(safe-area-inset-bottom))
+  );
+  bottom: 0;
+}
+body:has(.barra-fixa) .aviso-de-cookies {
+  bottom: var(--altura-da-barra);
+}
+@media (width < 40rem) {
+  body:has(.barra-fixa-celular) .aviso-de-cookies {
+    bottom: var(--altura-da-barra);
+  }
+}

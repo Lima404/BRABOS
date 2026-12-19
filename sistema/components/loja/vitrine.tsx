@@ -153,7 +153,8 @@ export function Vitrine({
       </div>
 
       {totalUnidades > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        // `barra-fixa` levanta o aviso de cookies (globals.css).
+        <div className="barra-fixa fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto max-w-3xl">
             <Button
               type="button"

@@ -518,8 +518,9 @@ export function Agenda({
         </div>
       </div>
 
-      {/* Alcance do polegar: no celular a ação principal fica no rodapé. */}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
+      {/* Alcance do polegar: no celular a ação principal fica no rodapé.
+          `barra-fixa-celular` levanta o aviso de cookies (globals.css). */}
+      <div className="barra-fixa-celular fixed inset-x-0 bottom-0 z-10 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:hidden">
         <Button size="lg" className="w-full" onClick={abrirNovoAgendamento}>
           <CalendarPlus />
           Novo agendamento
