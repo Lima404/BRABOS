@@ -254,7 +254,7 @@ npm run lint       eslint
 npm run typecheck  tsc --noEmit (precisa de um build antes, pelos tipos gerados)
 npm run teste:conta      confere a conta de teste (apelido BARBOS)
 npm run supabase:verificar  quais migracoes ainda faltam
-npm run patch:publicar   confere (ou publica) um patch note com fotos
+npm run patch:publicar   confere, publica ou troca as fotos (--corrigir) de um patch note
 ```
 
 ## Autenticação e dados (Supabase)

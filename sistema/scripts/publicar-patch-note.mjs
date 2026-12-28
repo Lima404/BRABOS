@@ -3,6 +3,11 @@
  *
  *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json              (só confere)
  *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json --publicar   (publica)
+ *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json --corrigir   (troca as fotos)
+ *
+ * `--corrigir` reescreve a versão JÁ publicada com o mesmo número, sem avisar
+ * ninguém de novo. Só troca as fotos: se os textos do ar não forem os do
+ * arquivo, ele para — alguém pode ter corrigido pela tela.
  *
  * É o mesmo caminho da tela (Painel Admin → Notificações): entra com a conta
  * de `.env.local`, sobe as fotos no bucket e chama `salvar_atualizacao`.
@@ -43,7 +48,8 @@ function lerEnvLocal() {
 
 const [arquivo, ...opcoes] = process.argv.slice(2);
 if (!arquivo) parar("Diga o arquivo: npm run patch:publicar -- caminho/patch.json");
-const publicar = opcoes.includes("--publicar");
+const corrigir = opcoes.includes("--corrigir");
+const publicar = opcoes.includes("--publicar") || corrigir;
 
 // ---------- o conteúdo, com os limites do banco ----------
 const patch = JSON.parse(readFileSync(arquivo, "utf8"));
@@ -106,6 +112,24 @@ if (barbearia?.slug !== APELIDO_DO_ADMIN || barbearia?.admin !== true) {
   parar(`Essa conta não é a admin (apelido "${barbearia?.slug ?? "?"}"). Nada foi publicado.`);
 }
 
+// ---------- a versão que já está no ar ----------
+let noAr = null;
+if (corrigir) {
+  const { data, error } = await supabase.rpc("admin_comunicados");
+  if (error) parar(`Não consegui ler as versões: ${error.message}`);
+  noAr = data.find((c) => c.tipo === "atualizacao" && c.versao === patch.versao);
+  if (!noAr) parar(`A versão ${patch.versao} não está publicada.`);
+  const textos = (c) =>
+    JSON.stringify([
+      c.titulo.trim(),
+      c.texto.trim(),
+      c.secoes.map((s) => [s.titulo.trim(), s.texto.trim(), s.link ?? null, s.link_rotulo ?? null]),
+    ]);
+  if (textos(noAr) !== textos(patch)) {
+    parar("Os textos publicados são diferentes dos do arquivo. Nada foi trocado.");
+  }
+}
+
 const subidas = [];
 try {
   const secoes = [];
@@ -124,14 +148,21 @@ try {
   }
 
   const { data: id, error } = await supabase.rpc("salvar_atualizacao", {
-    p_id: null,
+    p_id: noAr?.id ?? null,
     p_versao: patch.versao,
     p_titulo: patch.titulo,
     p_texto: patch.texto,
     p_secoes: secoes,
   });
   if (error) throw new Error(`${error.message} ${error.details ?? ""}`);
-  console.log(`\n✓ Publicada: ${id} (${subidas.length} fotos)`);
+  console.log(`\n✓ ${corrigir ? "Corrigida" : "Publicada"}: ${id} (${subidas.length} fotos)`);
+
+  // As fotos antigas só saem DEPOIS que o banco gravou as novas.
+  const antigas = noAr ? noAr.secoes.flatMap((s) => s.fotos ?? []) : [];
+  if (antigas.length) {
+    const { error: sobra } = await supabase.storage.from(BUCKET).remove(antigas);
+    if (sobra) console.error(`! As fotos antigas ficaram no bucket: ${sobra.message}`);
+  }
 } catch (erro) {
   if (subidas.length) await supabase.storage.from(BUCKET).remove(subidas);
   parar(`Nada foi publicado. ${erro.message}`);
