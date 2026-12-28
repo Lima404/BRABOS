@@ -3,11 +3,11 @@
  *
  *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json              (só confere)
  *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json --publicar   (publica)
- *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json --corrigir   (troca as fotos)
+ *   npm run patch:publicar -- ../saidas/patch-1.0.2/patch.json --corrigir   (corrige a do ar)
  *
  * `--corrigir` reescreve a versão JÁ publicada com o mesmo número, sem avisar
- * ninguém de novo. Só troca as fotos: se os textos do ar não forem os do
- * arquivo, ele para — alguém pode ter corrigido pela tela.
+ * ninguém de novo. O texto do ar tem que ser o do arquivo ou o do último
+ * commit dele; se não for, ele para — alguém pode ter corrigido pela tela.
  *
  * É o mesmo caminho da tela (Painel Admin → Notificações): entra com a conta
  * de `.env.local`, sobe as fotos no bucket e chama `salvar_atualizacao`.
@@ -16,9 +16,10 @@
  *
  * Se a publicação falhar, as fotos que subiram são apagadas.
  */
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
-import { dirname, extname, resolve } from "node:path";
+import { basename, dirname, extname, resolve } from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
 
@@ -125,8 +126,19 @@ if (corrigir) {
       c.texto.trim(),
       c.secoes.map((s) => [s.titulo.trim(), s.texto.trim(), s.link ?? null, s.link_rotulo ?? null]),
     ]);
-  if (textos(noAr) !== textos(patch)) {
-    parar("Os textos publicados são diferentes dos do arquivo. Nada foi trocado.");
+  const conhecidos = [textos(patch)];
+  try {
+    const commitado = execFileSync("git", ["show", `HEAD:./${basename(arquivo)}`], {
+      cwd: pasta,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    conhecidos.push(textos(JSON.parse(commitado)));
+  } catch {
+    // Arquivo ainda fora do git: sobra só a comparação com ele mesmo.
+  }
+  if (!conhecidos.includes(textos(noAr))) {
+    parar("O texto publicado não é o do arquivo nem o do último commit. Nada foi trocado.");
   }
 }
 

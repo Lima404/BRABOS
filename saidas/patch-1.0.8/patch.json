@@ -5,7 +5,7 @@
   "secoes": [
     {
       "titulo": "Calendário novo",
-      "texto": "### Igual em todo lugar\n\nAntes, o calendário mudava de cara em cada navegador. Agora é um só, com números grandes, fáceis de acertar com o dedo.\n\n### Pule direto para o mês ou o ano\n\nToque no nome do mês ou no ano, no alto do calendário, e escolha na lista.\n\n### Prefere digitar?\n\nNo computador, clique no campo e escreva só os números. As barras entram sozinhas.",
+      "texto": "### Igual em todo lugar\n\nAntes, o calendário mudava de cara em cada navegador. Agora é um só: compacto no computador e, no celular, com os dias maiores, fáceis de acertar com o dedo.\n\n### Pule direto para o mês ou o ano\n\nToque no nome do mês ou no ano, no alto do calendário, e escolha na lista.\n\n### Prefere digitar?\n\nNo computador, clique no campo e escreva só os números. As barras entram sozinhas.",
       "fotos": ["1-calendario.png", "2-meses.png"],
       "link": "/agenda",
       "link_rotulo": "Abrir a agenda"
@@ -21,6 +21,12 @@
       "fotos": ["3-semana.png"],
       "link": "/dashboard",
       "link_rotulo": "Abrir o dashboard"
+    },
+    {
+      "titulo": "Folgas",
+      "texto": "### O mesmo calendário nas folgas\n\nEm Configurar agenda, Folgas usa o calendário novo. Toque no dia para marcar e toque de novo para desmarcar. Grava na hora, como antes.\n\nToque no mês ou no ano para marcar uma folga lá na frente.",
+      "link": "/agenda",
+      "link_rotulo": "Abrir a agenda"
     },
     {
       "titulo": "Agendamento online",
