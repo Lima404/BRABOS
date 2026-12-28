@@ -74,7 +74,7 @@ components/
     button, input, textarea, select, checkbox, radio, switch, badge
     campo.tsx             Campo (rotulo+ajuda+erro) e Opcao (linha de escolha)
     input-data.tsx        InputData, InputSemana e InputMes: todo campo de data
-    calendario.tsx        a folhinha que abre nos campos de data
+    calendario.tsx        a folhinha dos campos de data e das folgas
     popover.tsx           painel grudado num campo (so o input-data usa)
     modal.tsx             o modal padrao — todo modal passa por ele
     dialog.tsx            primitivo do modal; so o modal.tsx fala com ele

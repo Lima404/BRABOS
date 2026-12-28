@@ -97,7 +97,7 @@ export function InputData({
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            placeholder="dd/mm/aaaa"
+            placeholder="Selecione a data"
             role="combobox"
             aria-haspopup="dialog"
             aria-expanded={aberto}
