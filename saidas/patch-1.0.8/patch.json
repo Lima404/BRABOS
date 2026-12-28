@@ -25,6 +25,7 @@
     {
       "titulo": "Folgas",
       "texto": "### O mesmo calendário nas folgas\n\nEm Configurar agenda, Folgas usa o calendário novo. Toque no dia para marcar e toque de novo para desmarcar. Grava na hora, como antes.\n\nToque no mês ou no ano para marcar uma folga lá na frente.",
+      "fotos": ["6-folgas.png"],
       "link": "/agenda",
       "link_rotulo": "Abrir a agenda"
     },
