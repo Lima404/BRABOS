@@ -1,7 +1,8 @@
 "use client";
 
 import { Campo, Opcao } from "@/components/ui/campo";
-import { Input, InputDeTempo } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { InputData, InputMes, InputSemana } from "@/components/ui/input-data";
 import { RadioGrupo, RadioItem } from "@/components/ui/radio";
 import type { PeriodoDoFiltro, PeriodoFiltro } from "@/lib/dashboard/filtros";
 
@@ -69,11 +70,10 @@ export function PainelPeriodo<T extends PeriodoDoFiltro>({
 
       {valor.periodo === "dia" ? (
         <Campo rotulo="Data">
-          <InputDeTempo
-            type="date"
-            value={valor.dataInicio}
-            onChange={(e) =>
-              aoMudar({ ...valor, dataInicio: e.target.value, dataFim: "" })
+          <InputData
+            valor={valor.dataInicio}
+            aoMudar={(v) =>
+              aoMudar({ ...valor, dataInicio: v, dataFim: "" })
             }
           />
         </Campo>
@@ -81,20 +81,18 @@ export function PainelPeriodo<T extends PeriodoDoFiltro>({
 
       {valor.periodo === "semana" ? (
         <Campo rotulo="Semana" ajuda="Escolha qualquer dia da semana desejada.">
-          <InputDeTempo
-            type="week"
-            value={valor.semana}
-            onChange={(e) => aoMudar({ ...valor, semana: e.target.value })}
+          <InputSemana
+            valor={valor.semana}
+            aoMudar={(v) => aoMudar({ ...valor, semana: v })}
           />
         </Campo>
       ) : null}
 
       {valor.periodo === "mes" ? (
         <Campo rotulo="Mês">
-          <InputDeTempo
-            type="month"
-            value={valor.mes}
-            onChange={(e) => aoMudar({ ...valor, mes: e.target.value })}
+          <InputMes
+            valor={valor.mes}
+            aoMudar={(v) => aoMudar({ ...valor, mes: v })}
           />
         </Campo>
       ) : null}
@@ -115,19 +113,17 @@ export function PainelPeriodo<T extends PeriodoDoFiltro>({
       {valor.periodo === "intervalo" ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <Campo rotulo="Data início">
-            <InputDeTempo
-              type="date"
-              value={valor.dataInicio}
-              onChange={(e) =>
-                aoMudar({ ...valor, dataInicio: e.target.value })
+            <InputData
+              valor={valor.dataInicio}
+              aoMudar={(v) =>
+                aoMudar({ ...valor, dataInicio: v })
               }
             />
           </Campo>
           <Campo rotulo="Data fim">
-            <InputDeTempo
-              type="date"
-              value={valor.dataFim}
-              onChange={(e) => aoMudar({ ...valor, dataFim: e.target.value })}
+            <InputData
+              valor={valor.dataFim}
+              aoMudar={(v) => aoMudar({ ...valor, dataFim: v })}
             />
           </Campo>
         </div>

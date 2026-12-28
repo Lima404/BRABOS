@@ -11,7 +11,8 @@ import {
 import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
 import { Campo } from "@/components/ui/campo";
-import { Input, InputDeTempo } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
 import { Modal } from "@/components/ui/modal";
 import {
   Select,
@@ -360,11 +361,11 @@ export function DialogoRegistroManual({
       {/* Dia e barbeiro valem para as DUAS abas, então ficam acima delas. */}
       <div className="grid shrink-0 gap-3 border-b border-border p-4 sm:grid-cols-2">
         <Campo rotulo="Dia">
-          <InputDeTempo
-            type="date"
-            value={dia}
-            max={hojeNaBarbearia()}
-            onChange={(e) => setDia(e.target.value)}
+          <InputData
+            valor={dia}
+            maximo={hojeNaBarbearia()}
+            aoMudar={setDia}
+            required
           />
         </Campo>
 

@@ -73,6 +73,9 @@ components/
   ui/                     as pecas da interface (amostruario em /componentes)
     button, input, textarea, select, checkbox, radio, switch, badge
     campo.tsx             Campo (rotulo+ajuda+erro) e Opcao (linha de escolha)
+    input-data.tsx        InputData, InputSemana e InputMes: todo campo de data
+    calendario.tsx        a folhinha que abre nos campos de data
+    popover.tsx           painel grudado num campo (so o input-data usa)
     modal.tsx             o modal padrao — todo modal passa por ele
     dialog.tsx            primitivo do modal; so o modal.tsx fala com ele
     alerta.tsx            recado na pagina: erro, aviso, info, sucesso

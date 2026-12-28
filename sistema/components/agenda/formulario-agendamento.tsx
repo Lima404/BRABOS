@@ -7,7 +7,8 @@ import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
 import { Campo, Opcao } from "@/components/ui/campo";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input, InputDeTempo } from "@/components/ui/input";
+import { Input } from "@/components/ui/input";
+import { InputData } from "@/components/ui/input-data";
 import {
   Select,
   SelectConteudo,
@@ -68,6 +69,8 @@ export const ID_FORMULARIO_AGENDAMENTO = "formulario-agendamento";
  * conhecê-lo: lá fora, nada escolhido continua sendo `""`.
  */
 const SEM_BARBEIRO = "sem-barbeiro";
+/** Idem para o serviço. */
+const SEM_SERVICO = "sem-servico";
 
 /**
  * O relógio da barbearia, seguro para hidratação.
@@ -591,11 +594,22 @@ export function FormularioAgendamento({
             Cadastre um serviço em Configurar agenda antes de marcar horário.
           </p>
         ) : (
-          <Select value={servicoId} onValueChange={aoMudarServicoId}>
+          /* Mesmo desenho do barbeiro, pelo mesmo motivo: nascendo no
+             primeiro da lista, quem não mexesse marcava um serviço que
+             não escolheu. */
+          <Select
+            value={servicoId || SEM_SERVICO}
+            onValueChange={(v) => aoMudarServicoId(v === SEM_SERVICO ? "" : v)}
+          >
             <SelectGatilho>
-              <SelectValor placeholder="Escolha o serviço" />
+              <SelectValor placeholder="Selecionar serviço" />
             </SelectGatilho>
             <SelectConteudo>
+              <SelectItem value={SEM_SERVICO}>
+                <span className="text-muted-foreground">
+                  Selecionar serviço
+                </span>
+              </SelectItem>
               {servicos.map((s) => {
                 const c = CLASSES_SERVICO[s.cor];
                 return (
@@ -632,11 +646,10 @@ export function FormularioAgendamento({
           Data e horário
         </legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <InputDeTempo
+          <InputData
             id="agendamento-data"
-            type="date"
-            value={data}
-            onChange={(e) => aoMudarData(e.target.value)}
+            valor={data}
+            aoMudar={aoMudarData}
             aria-label="Data"
             required
           />

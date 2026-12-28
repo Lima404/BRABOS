@@ -176,9 +176,8 @@ function Conteudo({
   const [barbeiroId, setBarbeiroId] = useState(
     emEdicao?.barbeiroId ?? barbeiroIdInicial ?? "",
   );
-  const [servicoId, setServicoId] = useState(
-    emEdicao?.servico.id ?? servicos[0]?.id ?? "",
-  );
+  // Vazio num agendamento novo, como o barbeiro: a pessoa escolhe.
+  const [servicoId, setServicoId] = useState(emEdicao?.servico.id ?? "");
   const [data, setData] = useState(emEdicao?.data ?? diaInicial);
   const [horario, setHorario] = useState(() => {
     if (emEdicao) return emEdicao.horario;

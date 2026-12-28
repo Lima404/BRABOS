@@ -79,7 +79,7 @@ export function AgendarPublico({
    * primeiro da lista é só o primeiro da lista.
    */
   const [barbeiroId, setBarbeiroId] = useState("");
-  const [servicoId, setServicoId] = useState(inicial.servicos[0]?.id ?? "");
+  const [servicoId, setServicoId] = useState("");
   const [horario, setHorario] = useState(horarioInicial);
   const [observacao, setObservacao] = useState("");
   const [erro, setErro] = useState<string | null>(null);

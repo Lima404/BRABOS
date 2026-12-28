@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
+import { InputData, InputMes, InputSemana } from "@/components/ui/input-data";
 import { Markdown } from "@/components/ui/markdown";
 import { Modal } from "@/components/ui/modal";
 import { RadioGrupo, RadioItem } from "@/components/ui/radio";
@@ -37,6 +38,9 @@ import { Textarea } from "@/components/ui/textarea";
  */
 export function Amostruario() {
   const [servico, setServico] = useState("");
+  const [dia, setDia] = useState("");
+  const [semana, setSemana] = useState("");
+  const [mes, setMes] = useState("");
   const [pagamento, setPagamento] = useState("dinheiro");
   const [confirma, setConfirma] = useState(true);
   const [lembrete, setLembrete] = useState(false);
@@ -150,6 +154,23 @@ export function Amostruario() {
                 <SelectItem value="2">Marcos</SelectItem>
               </SelectConteudo>
             </Select>
+          </Campo>
+        </div>
+      </Secao>
+
+      <Secao
+        titulo="Data"
+        nota="Todo campo de data usa estes três, nunca o input nativo. O dia também aceita digitação; tocar no mês ou no ano do título pula direto para ele."
+      >
+        <div className="grid gap-5 sm:grid-cols-3">
+          <Campo rotulo="Dia">
+            <InputData valor={dia} aoMudar={setDia} />
+          </Campo>
+          <Campo rotulo="Semana">
+            <InputSemana valor={semana} aoMudar={setSemana} />
+          </Campo>
+          <Campo rotulo="Mês">
+            <InputMes valor={mes} aoMudar={setMes} />
           </Campo>
         </div>
       </Secao>

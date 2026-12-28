@@ -2,6 +2,7 @@
  * Filtro do dashboard — estado da UI e intervalo enviado à RPC.
  */
 
+import { intervaloDaSemana } from "@/lib/calendario";
 import { mesPorExtenso } from "@/lib/formato";
 
 export type SecaoFiltro =
@@ -18,7 +19,7 @@ export type FiltroDashboard = {
   /** AAAA-MM-DD — usado em dia e intervalo. */
   dataInicio: string;
   dataFim: string;
-  /** AAAA-Www — modo semana (input type=week). */
+  /** AAAA-Www — modo semana (`InputSemana`). */
   semana: string;
   /** AAAA-MM — modo mês. */
   mes: string;
@@ -118,33 +119,6 @@ function proximoMes(mes: string): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dia = String(d.getDate()).padStart(2, "0");
   return `${y}-${mm}-${dia}`;
-}
-
-/**
- * Converte `AAAA-Www` (ISO) no intervalo [segunda, segunda seguinte).
- */
-function intervaloDaSemana(semana: string): { inicio: string; fim: string } | null {
-  const bate = /^(\d{4})-W(\d{2})$/.exec(semana);
-  if (!bate) return null;
-  const ano = Number(bate[1]);
-  const num = Number(bate[2]);
-  if (num < 1 || num > 53) return null;
-
-  // Segunda da semana 1 ISO: semana que contém 4 de janeiro.
-  const jan4 = new Date(Date.UTC(ano, 0, 4));
-  const diaSemana = jan4.getUTCDay() || 7; // 1=seg … 7=dom
-  const segundaSemana1 = new Date(jan4);
-  segundaSemana1.setUTCDate(jan4.getUTCDate() - (diaSemana - 1));
-
-  const inicio = new Date(segundaSemana1);
-  inicio.setUTCDate(segundaSemana1.getUTCDate() + (num - 1) * 7);
-  const fim = new Date(inicio);
-  fim.setUTCDate(inicio.getUTCDate() + 7);
-
-  const fmt = (d: Date) =>
-    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
-
-  return { inicio: fmt(inicio), fim: fmt(fim) };
 }
 
 /**
