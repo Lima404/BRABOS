@@ -111,7 +111,9 @@ export function bloqueioComoAgendamento(
 /** "Folga o dia todo" / "Horário bloqueado das 14:00 às 15:00". */
 export function bloqueioPorExtenso(b: BloqueioDoBarbeiro): string {
   const nome = NOME_DO_BLOQUEIO[b.tipo];
-  return b.horaInicio ? `${nome} das ${b.horaInicio} às ${b.horaFim}` : `${nome} o dia todo`;
+  if (b.horaInicio) return `${nome} das ${b.horaInicio} às ${b.horaFim}`;
+  // Férias já são de dias inteiros.
+  return b.tipo === "ferias" ? nome : `${nome} o dia todo`;
 }
 
 /** "12/01/2027" ou "12/01/2027 a 20/01/2027". */

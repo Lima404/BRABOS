@@ -1,0 +1,52 @@
+{
+  "versao": "1.1.0",
+  "titulo": "Cada barbeiro com a própria conta",
+  "texto": "Agora você convida o barbeiro pelo WhatsApp e ele entra com o e-mail e a senha dele. Ele cuida da agenda, do estoque, da loja e do dashboard, e marca as próprias folgas. A agenda e o histórico que já existem continuam iguais.",
+  "secoes": [
+    {
+      "titulo": "Convite para o barbeiro",
+      "texto": "### Quem já está na equipe\n\nEm Barbearia, toque em \"Convidar para acessar\" na linha do barbeiro e escreva o e-mail dele. Os agendamentos e o histórico dele não mudam.\n\n### Quem está chegando\n\nToque em \"Convidar barbeiro\". Ele entra na equipe quando terminar o cadastro.\n\n### Você manda pelo WhatsApp\n\nO BARBOS escreve a mensagem com o link. Toque em \"Copiar mensagem para WhatsApp\" e cole na conversa. O link vale 7 dias e só funciona com o e-mail que você informou.\n\nQuem não tiver conta continua na agenda normalmente. O convite é opcional.",
+      "fotos": [
+        "1-equipe.png",
+        "2-mensagem.png"
+      ],
+      "link": "/barbearia",
+      "link_rotulo": "Convidar um barbeiro"
+    },
+    {
+      "titulo": "Primeiro acesso do barbeiro",
+      "texto": "### Só criar a senha\n\nEle abre o link no celular, cria uma senha e já entra na agenda dele. Depois é só usar o e-mail e a senha, como você.\n\nSe ele já tem uma conta no BARBOS com esse e-mail, entra com a senha que já usa.",
+      "fotos": [
+        "3-senha.png"
+      ]
+    },
+    {
+      "titulo": "O que o barbeiro pode fazer",
+      "texto": "### Ele cuida do dia a dia\n\n- Vê e marca horário na agenda de toda a equipe\n- Mexe no estoque e usa a loja\n- Vê o dashboard e faz o registro manual\n\n### Só você muda\n\nEquipe, convites, serviços e preços, horário da barbearia, dados da conta e assinatura.\n\n### Antes de convidar\n\nO barbeiro com conta vê o **faturamento da barbearia inteira** e os clientes de todos. Convide só quem pode ver esses números.",
+      "fotos": [
+        "4-agenda.png",
+        "5-dashboard.png"
+      ]
+    },
+    {
+      "titulo": "Folgas e horários de cada um",
+      "texto": "### Cada barbeiro no seu horário\n\nDá para escolher os dias e as horas de cada barbeiro, sempre dentro do horário da barbearia, e marcar folga, férias ou uma pausa no meio do dia.\n\nO link de agendamento para de oferecer esses horários na hora. Quem já estava marcado continua na agenda.\n\n### Onde fica\n\nO barbeiro usa a engrenagem da Agenda. Você usa o botão de calendário na linha dele, em Barbearia.",
+      "fotos": [
+        "6-folgas.png"
+      ]
+    },
+    {
+      "titulo": "Perfil e foto",
+      "texto": "### Foto no link de agendamento\n\nEm Meu perfil, o barbeiro muda o nome, o telefone, o Instagram e a foto. A foto aparece na agenda e para o cliente que marca pelo link. Sem foto, fica a primeira letra do nome.",
+      "fotos": [
+        "7-perfil.png"
+      ]
+    },
+    {
+      "titulo": "Dashboard no celular",
+      "texto": "### Cabe na tela\n\nOs botões do alto do dashboard passavam da largura do celular. Agora eles se ajustam à tela.",
+      "link": "/dashboard",
+      "link_rotulo": "Abrir o dashboard"
+    }
+  ]
+}

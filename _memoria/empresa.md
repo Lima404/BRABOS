@@ -16,3 +16,7 @@ para controlar, e que hoje atendem e gerenciam a agenda em caderno físico.
   não vender nem fazer marketing.
 - O cliente-alvo está saindo do caderno físico — o sistema compete com papel,
   não com software concorrente. Simplicidade vale mais que quantidade de recurso.
+- Desde 31/12/2026 o barbeiro pode ter conta própria, por convite que a barbearia
+  manda no WhatsApp. Ele opera a barbearia inteira: agenda de toda a equipe,
+  estoque, loja e dashboard com o faturamento. Equipe, convites, serviços e preços,
+  horário da casa, dados da conta e assinatura ficam só com a barbearia.
