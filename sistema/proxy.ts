@@ -59,6 +59,8 @@ const ROTAS_ABERTAS = [
   // Os dois se protegem sozinhos (a rota do webhook cobra o segredo).
   "/assinar",
   "/api/asaas",
+  // Quem chama é a Meta, sem cookie. A rota cobra a assinatura (0055).
+  "/api/whatsapp",
   // Os documentos legais. Quem está se cadastrando, e o cliente que abriu o
   // link de agendamento, leem sem conta; e quem está com o pagamento
   // pendente também lê os termos que aceitou.

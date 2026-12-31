@@ -12,9 +12,10 @@
     "css:fullcalendar": "node scripts/extrair-css-fullcalendar.mjs",
     "predev": "npm run css:fullcalendar",
     "prebuild": "npm run css:fullcalendar",
-    "teste:banco": "node --test testes/convite-barbeiro.test.mjs",
+    "teste:banco": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test testes/convite-barbeiro.test.mjs testes/whatsapp.test.mjs",
+    "whatsapp": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/whatsapp.mjs",
     "teste:conta": "node scripts/conta-de-teste.mjs",
-    "patch:publicar": "node scripts/publicar-patch-note.mjs"
+    "patch:publicar": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/publicar-patch-note.mjs"
   },
   "dependencies": {
     "@fullcalendar/core": "^6.1.21",

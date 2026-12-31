@@ -12,7 +12,8 @@
  * É o mesmo caminho da tela (Painel Admin → Notificações): entra com a conta
  * de `.env.local`, sobe as fotos no bucket e chama `salvar_atualizacao`.
  * Quem recusa quem não é admin é o banco. Publicar é imediato e chega a
- * TODAS as barbearias.
+ * TODAS as barbearias. Com o WhatsApp configurado no `.env.local` (0054),
+ * também manda mensagem para quem pediu; `--corrigir` não manda.
  *
  * Se a publicação falhar, as fotos que subiram são apagadas.
  */
@@ -22,6 +23,8 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, resolve } from "node:path";
 
 import { createClient } from "@supabase/supabase-js";
+
+import { avisarAtualizacao, configDoWhatsApp } from "../lib/whatsapp/meta.ts";
 
 const APELIDO_DO_ADMIN = "BARBOS";
 const BUCKET = "patch-notes";
@@ -168,6 +171,17 @@ try {
   });
   if (error) throw new Error(`${error.message} ${error.details ?? ""}`);
   console.log(`\n✓ ${corrigir ? "Corrigida" : "Publicada"}: ${id} (${subidas.length} fotos)`);
+
+  // Já está publicada: falha aqui não pode desfazer nada.
+  const whatsapp = corrigir ? null : configDoWhatsApp(env);
+  if (whatsapp) {
+    try {
+      const { enviadas, falhas } = await avisarAtualizacao(supabase, whatsapp, id);
+      console.log(`✓ WhatsApp: ${enviadas} enviadas, ${falhas} com falha`);
+    } catch (erro) {
+      console.error(`! O WhatsApp não saiu: ${erro.message}`);
+    }
+  }
 
   // As fotos antigas só saem DEPOIS que o banco gravou as novas.
   const antigas = noAr ? noAr.secoes.flatMap((s) => s.fotos ?? []) : [];

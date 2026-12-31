@@ -252,7 +252,8 @@ npm run dev        desenvolvimento
 npm run build      build de produção (roda o TypeScript)
 npm run lint       eslint
 npm run typecheck  tsc --noEmit (precisa de um build antes, pelos tipos gerados)
-npm run teste:banco      regras da 0052, só contra o Supabase LOCAL
+npm run teste:banco      regras da 0052 e da 0054, só contra o Supabase LOCAL
+npm run whatsapp         confere a conta do WhatsApp na Meta (0054)
 npm run teste:conta      confere a conta de teste (apelido BARBOS)
 npm run supabase:verificar  quais migracoes ainda faltam
 npm run patch:publicar   confere, publica ou corrige (--corrigir) um patch note
@@ -2021,3 +2022,42 @@ fotos, e é `outline` — página de leitura não tem ação âmbar.
 **A ordem de subir:** 0046 antes do deploy. Só acrescenta duas colunas
 anuláveis e duas chaves no jsonb da `admin_comunicados`; o código novo sem
 ela não abre o `/patch-notes` (pede as colunas no embed).
+
+## Aviso no WhatsApp da barbearia — migração 0054
+
+Pedido do Gabriel em 31/12/2026. Mensagem para a BARBEARIA quando alguém
+marca pelo link e quando sai versão nova. É a API oficial da Meta (Cloud
+API), começando pelo **número de teste**, que só entrega para até 5
+celulares cadastrados no painel da Meta. API por QR code está descartada:
+pode banir o número e pede servidor ligado o tempo todo.
+
+- **`lib/whatsapp/meta.ts` é lido pelo app E pelos scripts, direto no Node.**
+  Por isso não tem `server-only` nem import de valor com `@/`. Nunca importar
+  dele em componente de cliente. `lib/whatsapp/servidor.ts` é a porta do app.
+- **Só sai MODELO aprovado pela Meta.** Mudar o texto em `MODELOS` não muda o
+  aprovado: nome novo e `npm run whatsapp -- criar-modelos`. Conta nova (o
+  número da BARBOS) precisa dos modelos criados de novo.
+- **Sem as variáveis, ou sem a 0054, nada aparece e nada quebra:** a seção
+  some da tela Barbearia. São `WHATSAPP_TOKEN`, `WHATSAPP_NUMERO_ID` e
+  `WHATSAPP_SEGREDO`; o script usa também `WHATSAPP_CONTA_ID`.
+- **As funções exigem o segredo** (tabela `segredos`, nome `whatsapp`), porque
+  devolvem o telefone da barbearia para quem não tem sessão. Roteiro em
+  `supabase/manutencao/whatsapp.sql`.
+- **O número do aviso não é `barbearias.telefone`**, que é público na página
+  de agendar. Só a dona lê e muda; o barbeiro não.
+- **O telefone do cliente não vai na mensagem.** Está na agenda e não precisa
+  passar pela Meta. O resto está descrito em `/privacidade`: mudou o que
+  vai, muda lá.
+- **Uma vez só, sem reenvio.** A trava é o `unique` de `envios_whatsapp`. Sem
+  resposta da Meta a mensagem pode ter saído, então ninguém tenta de novo.
+- **"Aceita" não é "entregue" (0055).** Entrega, leitura e o motivo da falha
+  chegam em `/api/whatsapp/webhook`, assinados com a chave secreta do app
+  (`WHATSAPP_APP_SECRET`). `WHATSAPP_WEBHOOK_TOKEN` é um valor nosso, só para
+  a Meta conferir o endereço. A situação só avança: os avisos vêm fora de
+  ordem. `npm run whatsapp -- ligar-webhook` cadastra o endereço.
+- **`patch:publicar --publicar` manda WhatsApp de verdade** com as variáveis no
+  `.env.local`. Correção não manda.
+- Teste: 1 por minuto e 5 por dia, porque cada um pode custar.
+
+**A ordem de subir:** 0054 e 0055, segredo na tabela, variáveis na Vercel,
+deploy, e só então `ligar-webhook` (a Meta chama a rota na hora).

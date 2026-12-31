@@ -97,6 +97,11 @@ export default function PrivacidadePage() {
             aparelho.
           </li>
           <li>
+            <strong>Aviso no WhatsApp, se ligado:</strong> o número que recebe,
+            o que você escolheu receber e o registro de cada envio, com a
+            confirmação de entrega e de leitura.
+          </li>
+          <li>
             <strong>Equipe:</strong> nome e telefone dos barbeiros.
           </li>
         </Lista>
@@ -150,7 +155,10 @@ export default function PrivacidadePage() {
             obrigação legal e defesa de direitos.
           </li>
           <li>
-            <strong>Lembrar preferências no navegador e avisar no celular:</strong>{" "}
+            <strong>
+              Lembrar preferências no navegador e avisar no celular ou no
+              WhatsApp:
+            </strong>{" "}
             consentimento, que você pode retirar quando quiser.
           </li>
         </Lista>
@@ -182,8 +190,11 @@ export default function PrivacidadePage() {
             ligado. O conteúdo vai cifrado.
           </li>
           <li>
-            <strong>WhatsApp:</strong> só quando alguém toca num botão de
-            WhatsApp, que abre a conversa com uma mensagem pronta.
+            <strong>WhatsApp (Meta):</strong> quando alguém toca num botão de
+            WhatsApp, que abre a conversa com uma mensagem pronta. E, se a
+            barbearia ligar o aviso, para entregar a mensagem de agendamento
+            novo, com o nome do cliente, o dia, a hora, o serviço e o barbeiro,
+            e a de novidades do BARBOS.
           </li>
           <li>
             <strong>Autoridades:</strong> quando a lei ou uma ordem judicial
@@ -223,6 +234,11 @@ export default function PrivacidadePage() {
           <li>
             <strong>Aviso no celular:</strong> até você desligar ou o navegador
             cancelar.
+          </li>
+          <li>
+            <strong>Aviso no WhatsApp:</strong> o número e o registro dos envios
+            ficam enquanto a conta existir. Desmarcar as opções para as
+            mensagens.
           </li>
         </Lista>
       </Secao>

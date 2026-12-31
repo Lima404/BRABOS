@@ -122,6 +122,8 @@ export const chaves = {
     acessos: ["barbearia", "acessos"] as const,
     /** Celulares que recebem o aviso de agendamento (migração 0035). */
     aparelhos: ["barbearia", "aparelhos"] as const,
+    /** Aviso no WhatsApp da barbearia (0054). */
+    whatsapp: ["barbearia", "whatsapp"] as const,
   },
   /**
    * Painel Admin (0044). Só a conta admin chega a pedir — para as outras o

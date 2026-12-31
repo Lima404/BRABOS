@@ -7,7 +7,7 @@
  * continua no git.
  */
 export const VERSAO_TERMOS = "2026-11-30";
-export const VERSAO_PRIVACIDADE = "2026-11-30";
+export const VERSAO_PRIVACIDADE = "2026-12-31";
 export const VERSAO_COOKIES = "2026-12-19";
 
 /**

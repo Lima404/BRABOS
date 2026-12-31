@@ -123,6 +123,7 @@ const TABELAS = [
   "horarios_barbeiro", // 0052 (idem)
   "bloqueios_barbeiro", // 0052 (idem)
   "convites_barbeiro", // 0052 (idem)
+  "avisos_whatsapp", // 0054 (idem)
 ];
 const faltando = [];
 

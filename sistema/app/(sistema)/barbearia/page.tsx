@@ -3,9 +3,11 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
 import { listarAparelhosAvisados } from "@/app/(sistema)/barbearia/acoes";
 import { listarAcessos } from "@/app/(sistema)/barbearia/acoes-convite";
+import { lerAvisosNoWhatsApp } from "@/app/(sistema)/barbearia/acoes-whatsapp";
 import { FormularioDadosBarbearia } from "@/components/barbearia/formulario-dados";
 import { SecaoEquipe } from "@/components/barbearia/secao-equipe";
 import { SecaoNotificacoes } from "@/components/barbearia/secao-notificacoes";
+import { SecaoWhatsApp } from "@/components/barbearia/secao-whatsapp";
 import {
   equipeDisponivel,
   listarBarbeiros,
@@ -49,6 +51,10 @@ export default async function BarbeariaPage() {
         queryKey: chaves.barbearia.aparelhos,
         queryFn: () => listarAparelhosAvisados(),
       }),
+      queryClient.prefetchQuery({
+        queryKey: chaves.barbearia.whatsapp,
+        queryFn: () => dadosOuErro(lerAvisosNoWhatsApp()),
+      }),
     ]);
   }
 
@@ -83,6 +89,7 @@ export default async function BarbeariaPage() {
           {/* Depois da equipe: ligar o aviso num celular só faz sentido
               quando já existe agenda para avisar sobre. */}
           <SecaoNotificacoes />
+          <SecaoWhatsApp telefoneDaConta={barbearia.telefone} />
         </HydrationBoundary>
       ) : null}
     </div>

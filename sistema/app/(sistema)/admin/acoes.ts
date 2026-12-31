@@ -1,8 +1,10 @@
 "use server";
 
 import { unstable_rethrow } from "next/navigation";
+import { after } from "next/server";
 
 import { criarClienteServidor } from "@/lib/supabase/servidor";
+import { avisarAtualizacaoNoWhatsApp } from "@/lib/whatsapp/servidor";
 import { traduzirErro, traduzirExcecao } from "@/lib/admin/erros";
 import {
   CONVITE_MESES_MAX,
@@ -556,7 +558,7 @@ export async function salvarAtualizacao(entrada: {
       antigas = caminhosDasSecoes((data ?? []) as { fotos: unknown }[]);
     }
 
-    const { error } = await supabase.rpc("salvar_atualizacao", {
+    const { data: salva, error } = await supabase.rpc("salvar_atualizacao", {
       p_id: entrada.id ?? null,
       p_versao: versao,
       p_titulo: v.titulo,
@@ -581,6 +583,9 @@ export async function salvarAtualizacao(entrada: {
       }
       return { ok: false, erro: traduzirErro("salvar atualização", error) };
     }
+
+    // Só versão nova avisa no WhatsApp (0054). Correção não.
+    if (!entrada.id && salva) after(() => avisarAtualizacaoNoWhatsApp(String(salva)));
 
     const ficaram = new Set(secoes.flatMap((s) => s.fotos));
     const sairam = antigas.filter((f) => !ficaram.has(f));

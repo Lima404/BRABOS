@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { obterAgendaPublica } from "@/lib/agendamento-online/repositorio";
 import { avisarAgendamento } from "@/lib/notificacoes/servidor";
+import { avisarAgendamentoNoWhatsApp } from "@/lib/whatsapp/servidor";
 import type { AgendaPublica } from "@/lib/agendamento-online/tipos";
 import {
   telefoneCompleto,
@@ -156,6 +157,7 @@ export async function agendarPeloLink(entrada: {
     // e o envio morre no meio).
     if (resposta.agendamentoId) {
       after(() => avisarAgendamento(resposta.agendamentoId!));
+      after(() => avisarAgendamentoNoWhatsApp(resposta.agendamentoId!));
     }
 
     // SEM `revalidatePath` AQUI, E É DE PROPÓSITO. Com ele a resposta desta
