@@ -4,6 +4,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 
 import type { DadosAgendamento } from "@/app/(sistema)/agenda/acoes";
 import { Alerta } from "@/components/ui/alerta";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Campo, Opcao } from "@/components/ui/campo";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -137,7 +138,8 @@ export function FormularioAgendamento({
   servicos,
   configuracao,
   ocupacao,
-  diaFechado = false,
+  diaFechado: casaFechada = false,
+  barbeiroNaoAtende = false,
   erro,
   aoSalvar,
 }: {
@@ -204,6 +206,8 @@ export function FormularioAgendamento({
    * cliente preencher tudo à toa.
    */
   diaFechado?: boolean;
+  /** O dia abre, mas não para o barbeiro escolhido (0052). */
+  barbeiroNaoAtende?: boolean;
   erro: string | null;
   aoSalvar: (dados: DadosAgendamento) => void;
 }) {
@@ -214,6 +218,7 @@ export function FormularioAgendamento({
       : "";
 
   const passoMin = passoDaAgenda(configuracao);
+  const diaFechado = casaFechada || barbeiroNaoAtende;
 
   /**
    * Os horários que este dia oferece — não um campo de hora livre.
@@ -580,7 +585,10 @@ export function FormularioAgendamento({
               </SelectItem>
               {barbeiros.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
-                  {b.nome}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar nome={b.nome} foto={b.foto} tamanho="pequeno" />
+                    <span className="truncate">{b.nome}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectConteudo>
@@ -655,8 +663,14 @@ export function FormularioAgendamento({
           />
           {diaFechado ? (
             <div role="status" className="sm:col-span-2">
-              <Alerta tom="aviso" titulo="Fechado nesse dia">
-                {diaComSemana(data)}: a barbearia não abre. Escolha outra data.
+              <Alerta
+                tom="aviso"
+                titulo={casaFechada ? "Fechado nesse dia" : "Sem atendimento nesse dia"}
+              >
+                {diaComSemana(data)}:{" "}
+                {casaFechada
+                  ? "a barbearia não abre. Escolha outra data."
+                  : "esse barbeiro não atende. Escolha outra data, ou outro barbeiro."}
               </Alerta>
             </div>
           ) : (

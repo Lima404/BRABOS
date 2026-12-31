@@ -4,12 +4,10 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { Agenda } from "@/components/agenda/agenda";
 import {
   listarAgendamentosDoMes,
-  listarFolgas,
-  listarServicos,
-  obterConfiguracaoAgenda,
+  obterConfiguracaoCompleta,
 } from "@/lib/agenda/repositorio";
 import { listarBarbeiros } from "@/lib/barbearia/repositorio";
-import { obterBarbearia } from "@/lib/conta";
+import { obterSessao } from "@/lib/conta";
 import { chaves, obterQueryClient } from "@/lib/query";
 import { hojeNaBarbearia } from "@/lib/formato";
 
@@ -23,7 +21,7 @@ export default async function AgendaPage() {
   // O apelido vem daqui e não de uma consulta no cliente: é ele que monta o
   // endereço de agendamento online, e a barra precisa dele já no primeiro
   // desenho pra decidir se mostra o botão.
-  const barbearia = await obterBarbearia();
+  const { barbearia, barbeiro } = await obterSessao();
 
   // Prefetch no servidor: le o repositorio direto, sem passar por HTTP.
   // O cliente reidrata a mesma chave e nao refaz a chamada.
@@ -34,11 +32,7 @@ export default async function AgendaPage() {
     }),
     queryClient.prefetchQuery({
       queryKey: chaves.agenda.configuracao,
-      queryFn: async () => ({
-        configuracao: await obterConfiguracaoAgenda(),
-        servicos: await listarServicos(),
-        folgas: await listarFolgas(),
-      }),
+      queryFn: obterConfiguracaoCompleta,
     }),
     // A equipe era a UNICA consulta desta tela que nascia de uma chamada do
     // navegador — todas as outras já vinham daqui. E quando essa chamada
@@ -62,7 +56,7 @@ export default async function AgendaPage() {
       </div>
 
       <HydrationBoundary state={dehydrate(queryClient)}>
-        <Agenda mesInicial={mes} slug={barbearia?.slug} />
+        <Agenda mesInicial={mes} slug={barbearia?.slug} proprioId={barbeiro?.id} />
       </HydrationBoundary>
     </div>
   );

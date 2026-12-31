@@ -14,7 +14,9 @@ export async function listarBarbeiros(): Promise<Barbeiro[]> {
 
   const { data, error } = await supabase
     .from("barbeiros")
-    .select("id, nome, telefone")
+    // `*`: a foto é da 0052, e pedi-la pelo nome num banco sem ela sumiria
+    // com a equipe inteira.
+    .select("*")
     .eq("ativo", true)
     .order("nome", { ascending: true });
 
@@ -26,7 +28,12 @@ export async function listarBarbeiros(): Promise<Barbeiro[]> {
     return [];
   }
 
-  return (data ?? []) as Barbeiro[];
+  return (data ?? []).map((b) => ({
+    id: b.id,
+    nome: b.nome,
+    telefone: b.telefone,
+    foto: b.foto ?? null,
+  }));
 }
 
 /** True quando a tabela `barbeiros` responde (migração 0014 aplicada). */

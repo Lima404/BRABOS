@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
 import { listarAparelhosAvisados } from "@/app/(sistema)/barbearia/acoes";
+import { listarAcessos } from "@/app/(sistema)/barbearia/acoes-convite";
 import { FormularioDadosBarbearia } from "@/components/barbearia/formulario-dados";
 import { SecaoEquipe } from "@/components/barbearia/secao-equipe";
 import { SecaoNotificacoes } from "@/components/barbearia/secao-notificacoes";
@@ -9,6 +10,7 @@ import {
   equipeDisponivel,
   listarBarbeiros,
 } from "@/lib/barbearia/repositorio";
+import { dadosOuErro } from "@/lib/consulta";
 import { obterBarbearia } from "@/lib/conta";
 import { chaves, obterQueryClient } from "@/lib/query";
 
@@ -38,6 +40,10 @@ export default async function BarbeariaPage() {
       queryClient.prefetchQuery({
         queryKey: chaves.barbearia.barbeiros,
         queryFn: listarBarbeiros,
+      }),
+      queryClient.prefetchQuery({
+        queryKey: chaves.barbearia.acessos,
+        queryFn: () => dadosOuErro(listarAcessos()),
       }),
       queryClient.prefetchQuery({
         queryKey: chaves.barbearia.aparelhos,
@@ -72,7 +78,7 @@ export default async function BarbeariaPage() {
 
       {barbearia ? (
         <HydrationBoundary state={dehydrate(queryClient)}>
-          <SecaoEquipe disponivel={disponivel} />
+          <SecaoEquipe disponivel={disponivel} nomeDaBarbearia={barbearia.nome} />
 
           {/* Depois da equipe: ligar o aviso num celular só faz sentido
               quando já existe agenda para avisar sobre. */}

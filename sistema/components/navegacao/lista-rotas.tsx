@@ -27,12 +27,15 @@ import { cn } from "@/lib/utils";
 export function ListaRotas({
   logado,
   admin = false,
+  barbeiro = false,
   aoNavegar,
   className,
 }: {
   logado: boolean;
   /** Conta admin (0044): ganha o grupo "Painel Admin" no fim da lista. */
   admin?: boolean;
+  /** Barbeiro com conta própria (0052): só agenda, loja e perfil. */
+  barbeiro?: boolean;
   /** Chamado ao clicar — o menu do celular usa pra se fechar. */
   aoNavegar?: () => void;
   className?: string;
@@ -47,7 +50,7 @@ export function ListaRotas({
   // de componente — e funcao nao atravessa a fronteira servidor -> cliente.
   // Passar a lista pronta rende "Only plain objects can be passed" e derruba
   // a pagina inteira com 500. So o booleano cruza.
-  const rotas = rotasVisiveis(logado);
+  const rotas = rotasVisiveis(logado, barbeiro);
 
   return (
     <nav

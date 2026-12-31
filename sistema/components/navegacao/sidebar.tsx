@@ -2,7 +2,9 @@ import Link from "next/link";
 
 import { LinksLegais } from "@/components/legal/links-legais";
 import { ListaRotas } from "@/components/navegacao/lista-rotas";
+import { SeletorDePerfil } from "@/components/navegacao/seletor-de-perfil";
 import { Logo } from "@/components/marca/logo";
+import type { Perfil } from "@/lib/conta";
 
 /**
  * Sidebar fixa do desktop. No celular ela nao existe — la o mesmo conteudo
@@ -14,9 +16,14 @@ import { Logo } from "@/components/marca/logo";
 export function Sidebar({
   logado,
   admin = false,
+  barbeiroId,
+  perfis,
 }: {
   logado: boolean;
   admin?: boolean;
+  /** Presente = barbeiro com conta própria (0052). */
+  barbeiroId?: string;
+  perfis: Perfil[];
 }) {
   if (!logado) return null;
 
@@ -32,7 +39,13 @@ export function Sidebar({
         </Link>
       </div>
 
-      <ListaRotas className="p-3" logado={logado} admin={admin} />
+      <SeletorDePerfil perfis={perfis} atual={barbeiroId} className="px-3 pt-3" />
+      <ListaRotas
+        className="p-3"
+        logado={logado}
+        admin={admin}
+        barbeiro={Boolean(barbeiroId)}
+      />
 
       <LinksLegais className="mt-auto border-t border-border px-4 py-2" />
     </aside>

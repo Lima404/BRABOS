@@ -5,7 +5,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { EnderecoDaLoja } from "@/components/loja/endereco-da-loja";
 import { Vitrine } from "@/components/loja/vitrine";
 import { Alerta } from "@/components/ui/alerta";
-import { obterSessao } from "@/lib/conta";
+import { ehDaCasa, obterSessao } from "@/lib/conta";
 import {
   listarClientesDoDia,
   listarProdutosDaLoja,
@@ -66,7 +66,7 @@ export default async function LojaDaBarbeariaPage({ params }: Props) {
     }),
   ]);
 
-  const ehDona = sessao.barbearia?.id === loja.id;
+  const daCasa = ehDaCasa(sessao, loja.id);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -80,18 +80,18 @@ export default async function LojaDaBarbeariaPage({ params }: Props) {
         </p>
       </header>
 
-      {/* Só a dona vê: é o endereço que vai virar QR code na parede. */}
-      {ehDona ? <EnderecoDaLoja slug={loja.slug} /> : null}
+      {/* Só quem é da casa vê: é o endereço que vai virar QR code na parede. */}
+      {daCasa ? <EnderecoDaLoja slug={loja.slug} /> : null}
 
       <HydrationBoundary state={dehydrate(queryClient)}>
         <Vitrine
           nomeDaBarbearia={loja.nome}
-          ehDona={ehDona}
+          ehDona={daCasa}
           slug={loja.slug}
         />
       </HydrationBoundary>
 
-      {ehDona ? (
+      {daCasa ? (
         <Alerta tom="info" titulo="O que a vitrine mostra">
           Mercearia e <strong>Produtos de Salão</strong>, desde que tenham{" "}
           <strong>preço diferente de zero</strong> e pelo menos{" "}

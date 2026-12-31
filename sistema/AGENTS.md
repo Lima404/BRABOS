@@ -252,6 +252,7 @@ npm run dev        desenvolvimento
 npm run build      build de produção (roda o TypeScript)
 npm run lint       eslint
 npm run typecheck  tsc --noEmit (precisa de um build antes, pelos tipos gerados)
+npm run teste:banco      regras da 0052, só contra o Supabase LOCAL
 npm run teste:conta      confere a conta de teste (apelido BARBOS)
 npm run supabase:verificar  quais migracoes ainda faltam
 npm run patch:publicar   confere, publica ou corrige (--corrigir) um patch note
@@ -259,17 +260,13 @@ npm run patch:publicar   confere, publica ou corrige (--corrigir) um patch note
 
 ## Autenticação e dados (Supabase)
 
-Login por **e-mail + senha**. **Uma conta de login = uma barbearia.**
+Login por **e-mail + senha**. A conta da **dona** é a barbearia:
+`barbearias.id` **é** o `auth.users.id`, sem tabela de perfil no meio.
 
-`barbearias.id` **é** o `auth.users.id` — não existe tabela de perfil no meio.
-Por isso toda política de RLS compara direto: `id = auth.uid()`.
-
-Os barbeiros da equipe virão como **linhas dentro da barbearia**, não como
-usuários do Supabase Auth: eles entram com o e-mail e a senha da barbearia
-(login compartilhado). Consequência a tratar quando essa tela chegar: o
-sistema não sabe sozinho qual barbeiro agiu — vai precisar de um seletor de
-"quem está atendendo" depois do login, e a senha tem que ser trocada quando
-alguém sai da equipe.
+O **barbeiro** pode ter a conta dele (0052): `barbeiros.user_id` aponta para o
+login. Por isso `id = auth.uid()` vale só para a dona. Em política e função
+nova, usar `barbearia_dona()` (só ela) ou `barbearia_da_sessao()` (ela ou o
+barbeiro). Ver "Conta do barbeiro — migrações 0052 e 0053".
 
 ```
 proxy.ts                    renova sessão e barra rota privada
@@ -1561,6 +1558,51 @@ select de 1 a 4 semanas.
 
 **A ordem de subir:** 0051 antes do deploy. Só acrescenta. Sem ela a agenda
 abre igual, e fixar responde "Rode a migração 0051".
+
+## Conta do barbeiro — migrações 0052 e 0053
+
+O barbeiro entra com e-mail e senha próprios. Barbeiro **sem conta continua
+valendo**: `user_id` nulo é o normal.
+
+**Ele opera a casa inteira (0053, decisão do dono):** agenda de toda a equipe,
+clientes, estoque, dashboard com registro manual, loja, link de agendamento e o
+próprio perfil. **Só a barbearia:** equipe, convites de barbeiro, serviços e
+preços, horário e folgas da casa, dados da conta, avisos e assinatura.
+
+- **Tabela nova escolhe um lado.** Operação: política com `barbearia_da_sessao()`.
+  Gestão: `barbearia_dona()`. Na escrita, conferir que serviço e barbeiro são da
+  casa: a chave estrangeira de `agendamentos` não olha a barbearia.
+- **Gravar linha nova usa `casaDaSessao()`**, nunca `user.id`: para o barbeiro, o
+  id da conta não é o da barbearia.
+- **Horário e folga:** todos veem, só ele e a dona mudam (`horario_ao_alcance`).
+
+- **O registro nunca é recriado.** Aceitar o convite preenche o `user_id` da
+  linha que já existe; id, agendamentos e histórico ficam. Linha nova só nasce
+  para profissional novo, e só na conclusão do cadastro.
+- **Quem manda é o banco.** A tela esconde, a RLS recusa. O gatilho
+  `proteger_vinculo_do_barbeiro` barra trocar `user_id` por fora do aceite.
+- **Perfil em uso.** A mesma pessoa pode ter a própria barbearia e atender em
+  outra. O cookie `barbos-perfil` vira o header `x-barbos-perfil`, e
+  `barbeiro_da_sessao()` confere o vínculo: header falso não dá acesso.
+- **O convite é copiado, não enviado.** Sem e-mail e sem API de WhatsApp.
+  Vale 7 dias; copiar não renova. O código vai depois do `#`, que o navegador
+  não manda ao servidor: não cai em log. Não pôr em query, nem em
+  `console.error`.
+- **Abrir o link não gasta o convite**, senão a prévia do WhatsApp gastaria.
+- **Convite não redefine senha.** Conta existente entra com a senha atual.
+- **Horário do barbeiro é recorte do da casa** (`configuracaoDoBarbeiro`): nunca
+  abre num dia em que ela está fechada. Sem linha em `horarios_barbeiro`, segue
+  a casa.
+- **Folga não desmarca ninguém.** Bloqueia horário novo e avisa quantos já
+  estavam lá, igual à folga da barbearia.
+- **Foto** no bucket público `barbeiros`, um arquivo novo por troca. Sem foto,
+  a inicial (`Avatar`), em toda tela.
+
+O aceite cria a conta com `signUp` e depende da **confirmação de e-mail
+desligada**, como está hoje. Se for ligada, o `signUp` deixa de devolver sessão
+e o barbeiro teria de confirmar o e-mail antes de aceitar.
+
+Subir a migração **antes** do deploy: o código tolera o banco sem ela.
 
 ## Clientes — migrações 0042 e 0043
 

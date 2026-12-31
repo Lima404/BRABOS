@@ -24,6 +24,7 @@ import {
   type DadosServico,
   type Resultado,
 } from "@/app/(sistema)/agenda/acoes";
+import { BotoesDosDias, ParTurno } from "@/components/agenda/campos-de-horario";
 import {
   FormularioServico,
   ID_FORMULARIO_SERVICO,
@@ -42,7 +43,6 @@ import { chaves } from "@/lib/query";
 import { horariosDaGrade } from "@/lib/agenda/horarios";
 import {
   CLASSES_SERVICO,
-  DIAS_SEMANA,
   PASSOS_DE_HORARIO,
   TURNOS_PADRAO,
   datasDeFolga,
@@ -217,14 +217,6 @@ function Conteudo({
     },
     onError: semRede,
   });
-
-  function alternarDia(numero: number) {
-    setDias((antes) =>
-      antes.includes(numero)
-        ? antes.filter((d) => d !== numero)
-        : [...antes, numero].sort((a, b) => a - b),
-    );
-  }
 
   function voltarParaLista() {
     setErro(null);
@@ -509,27 +501,7 @@ function Conteudo({
               Dias de atendimento
             </legend>
             <div className="flex flex-wrap gap-2">
-              {DIAS_SEMANA.map((d) => {
-                const atende = dias.includes(d.numero);
-                return (
-                  <button
-                    key={d.numero}
-                    type="button"
-                    onClick={() => alternarDia(d.numero)}
-                    aria-pressed={atende}
-                    aria-label={d.nome}
-                    className={cn(
-                      "min-h-11 min-w-14 rounded-lg border px-3 text-sm font-medium transition-colors",
-                      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                      atende
-                        ? "border-primary bg-primary font-semibold text-primary-foreground"
-                        : "border-border text-muted-foreground hover:bg-secondary/60",
-                    )}
-                  >
-                    {d.curto}
-                  </button>
-                );
-              })}
+              <BotoesDosDias dias={dias} aoMudar={setDias} />
 
               {/* Na mesma fileira dos dias, empurrado para a direita: a
                   semana e a exceção da semana são a mesma pergunta ("quando
@@ -752,46 +724,6 @@ function Conteudo({
         {erro ? <Alerta>{erro}</Alerta> : null}
       </div>
     </Modal>
-  );
-}
-
-function ParTurno({
-  rotulo,
-  id,
-  valor,
-  aoMudar,
-}: {
-  rotulo: string;
-  id: string;
-  valor: TurnoHorario;
-  aoMudar: (v: TurnoHorario) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium">{rotulo}</p>
-      <div className="grid grid-cols-1 gap-4 sm:max-w-sm sm:grid-cols-2">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`config-${id}-abre`}>Abre</Label>
-          <InputDeTempo
-            id={`config-${id}-abre`}
-            type="time"
-            value={valor.abre}
-            onChange={(e) => aoMudar({ ...valor, abre: e.target.value })}
-            required
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`config-${id}-fecha`}>Fecha</Label>
-          <InputDeTempo
-            id={`config-${id}-fecha`}
-            type="time"
-            value={valor.fecha}
-            onChange={(e) => aoMudar({ ...valor, fecha: e.target.value })}
-            required
-          />
-        </div>
-      </div>
-    </div>
   );
 }
 

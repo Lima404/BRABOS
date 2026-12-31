@@ -25,6 +25,7 @@ import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { conflitoCom } from "@/lib/agenda/conflitos";
+import { configuracaoDoBarbeiro } from "@/lib/agenda/barbeiro";
 import { atendeNoDiaDaSemana, proximoHorarioLivre } from "@/lib/agenda/horarios";
 import type { DadosAgendamento } from "@/app/(sistema)/agenda/acoes";
 import {
@@ -122,6 +123,17 @@ export function AgendarPublico({
   const fechado =
     ehFolga || !atendeNoDiaDaSemana(data, agenda.configuracao);
 
+  // O expediente de quem foi escolhido (0052). Sem escolha, o da casa.
+  const configuracao = useMemo(
+    () =>
+      configuracaoDoBarbeiro(
+        agenda.configuracao,
+        agenda.barbeiros.find((b) => b.id === barbeiroId)?.horario,
+      ),
+    [agenda.configuracao, agenda.barbeiros, barbeiroId],
+  );
+  const barbeiroNaoAtende = !fechado && !atendeNoDiaDaSemana(data, configuracao);
+
   const servico = useMemo(
     () => agenda.servicos.find((s) => s.id === servicoId),
     [agenda.servicos, servicoId],
@@ -163,6 +175,10 @@ export function AgendarPublico({
     }
     if (fechado) {
       setErro("A barbearia não abre nesse dia. Escolha outra data.");
+      return;
+    }
+    if (barbeiroNaoAtende) {
+      setErro("Esse barbeiro não atende nesse dia. Escolha outra data, ou outro barbeiro.");
       return;
     }
 
@@ -377,7 +393,7 @@ export function AgendarPublico({
               duracaoMin: servico?.duracaoMin ?? 30,
               barbeiroId,
               agendamentos: ocupados,
-              configuracao: agenda.configuracao,
+              configuracao,
               agora: ehHoje(data) ? agoraNaBarbearia() : null,
             });
             if (proximo) setHorario(proximo);
@@ -419,9 +435,10 @@ export function AgendarPublico({
           observacao={observacao}
           aoMudarObservacao={setObservacao}
           servicos={agenda.servicos}
-          configuracao={agenda.configuracao}
+          configuracao={configuracao}
           ocupacao={ocupados}
           diaFechado={fechado}
+          barbeiroNaoAtende={barbeiroNaoAtende}
           erro={erro}
           aoSalvar={enviar}
         />
@@ -431,7 +448,9 @@ export function AgendarPublico({
           size="lg"
           form={ID_FORMULARIO_AGENDAMENTO}
           className="mt-5 w-full sm:w-auto"
-          disabled={pendente || agenda.servicos.length === 0 || fechado}
+          disabled={
+            pendente || agenda.servicos.length === 0 || fechado || barbeiroNaoAtende
+          }
         >
           {pendente ? <Loader2 className="animate-spin" /> : <CalendarPlus />}
           Confirmar horário
@@ -463,11 +482,15 @@ export function AgendarPublico({
           tela pública. De `lg` pra cima continua painel de altura fixa, com
           a faixa rolando por dentro. */}
       <div className="flex flex-col rounded-lg border border-border lg:max-h-[34rem] lg:overflow-hidden">
-        {fechado ? (
+        {fechado || barbeiroNaoAtende ? (
           <EstadoVazio
             icone={CalendarX}
             titulo="Sem horários nesse dia"
-            descricao="Escolha outra data para ver os horários livres."
+            descricao={
+              fechado
+                ? "Escolha outra data para ver os horários livres."
+                : "Escolha outra data, ou outro barbeiro."
+            }
             className="border-0"
           />
         ) : (
@@ -476,7 +499,7 @@ export function AgendarPublico({
             horario={horario}
             duracaoMin={servico?.duracaoMin ?? 30}
             agendamentos={ocupados}
-            configuracao={agenda.configuracao}
+            configuracao={configuracao}
             servico={servico}
             aoEscolherHorario={setHorario}
           />

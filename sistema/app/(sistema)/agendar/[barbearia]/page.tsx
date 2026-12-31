@@ -5,7 +5,7 @@ import { CalendarX, LinkIcon } from "lucide-react";
 import { AgendarPublico } from "@/components/agendamento-online/agendar-publico";
 import { Alerta } from "@/components/ui/alerta";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
-import { obterSessao } from "@/lib/conta";
+import { ehDaCasa, obterSessao } from "@/lib/conta";
 import { obterAgendaPublica } from "@/lib/agendamento-online/repositorio";
 import { horarioInicialPublico } from "@/lib/agendamento-online/tipos";
 import { agoraNaBarbearia, hojeNaBarbearia } from "@/lib/formato";
@@ -88,7 +88,7 @@ export default async function AgendarPage({ params }: Props) {
 
         {/* O detalhe técnico só para quem tem conta — é dono de barbearia, e
             é quem pode resolver. O cliente não tem o que fazer com isso. */}
-        {sessao.logado ? (
+        {sessao.logado && !sessao.barbeiro ? (
           <Alerta tom="aviso" titulo="Detalhe para você, dono">
             {leitura.detalhe}
           </Alerta>
@@ -98,7 +98,7 @@ export default async function AgendarPage({ params }: Props) {
   }
 
   const agenda = leitura.agenda;
-  const ehDona = sessao.barbearia?.id === agenda.barbearia.id;
+  const daCasa = ehDaCasa(sessao, agenda.barbearia.id);
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -114,8 +114,8 @@ export default async function AgendarPage({ params }: Props) {
         </p>
       </header>
 
-      {ehDona ? (
-        <Alerta tom="info" titulo="Você está vendo a sua própria tela">
+      {daCasa ? (
+        <Alerta tom="info" titulo="Você está vendo a tela do cliente">
           É assim que o cliente enxerga o link. A faixa da direita mostra os
           horários ocupados <strong>sem nome nenhum</strong> — quem recebe o
           link vê que as 10h estão presas, mas não de quem.

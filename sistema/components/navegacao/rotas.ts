@@ -7,6 +7,7 @@ import {
   Package,
   ShoppingBag,
   Store,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -62,6 +63,20 @@ export const ROTAS: Rota[] = [
 ];
 
 /**
+ * O que o barbeiro com conta própria vê: toda a operação (0053), menos a
+ * tela Barbearia, que é gestão. No lugar dela, o perfil dele.
+ */
+export const ROTAS_BARBEIRO: Rota[] = [
+  ...ROTAS.filter((r) => r.href !== "/barbearia"),
+  {
+    href: "/perfil",
+    rotulo: "Meu perfil",
+    icone: UserRound,
+    descricao: "Seu nome, telefone, Instagram e foto",
+  },
+];
+
+/**
  * Os submenus do Painel Admin (0044). Só aparecem para a conta admin — e
  * isso é conveniência de tela: quem não é admin e digita o endereço cai no
  * 404 do layout de `/admin`, e as funções `admin_*` do banco recusam.
@@ -97,13 +112,14 @@ export const ROTAS_ADMIN: Rota[] = [
  * Isto é conveniência de tela, **não** é a barreira — quem barra rota privada
  * é o `proxy.ts`, e quem barra dado é o RLS.
  */
-export function rotasVisiveis(logado: boolean): Rota[] {
+export function rotasVisiveis(logado: boolean, barbeiro = false): Rota[] {
+  if (logado && barbeiro) return ROTAS_BARBEIRO;
   return logado ? ROTAS : ROTAS.filter((r) => r.aberta);
 }
 
 /** A rota que casa com o caminho atual — usada para marcar o item ativo. */
 export function rotaAtiva(caminho: string): Rota | undefined {
-  return [...ROTAS, ...ROTAS_ADMIN].find(
+  return [...ROTAS, ...ROTAS_BARBEIRO, ...ROTAS_ADMIN].find(
     (r) => caminho === r.href || caminho.startsWith(`${r.href}/`),
   );
 }

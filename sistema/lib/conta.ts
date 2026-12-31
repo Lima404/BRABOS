@@ -19,11 +19,38 @@ export type Barbearia = {
   admin: boolean;
 };
 
+/** O barbeiro logado com a conta própria (0052). */
+export type BarbeiroDaSessao = {
+  id: string;
+  nome: string;
+  telefone: string;
+  instagram: string | null;
+  foto: string | null;
+  email: string;
+};
+
+/** Um jeito de usar a conta: `barbearia`, ou o id de um barbeiro. */
+export type Perfil = { id: string; nome: string };
+
 export type Sessao = {
   /** Há alguém logado? Não é o mesmo que ter barbearia — ver abaixo. */
   logado: boolean;
+  /** A casa em uso: a da dona, ou aquela em que o barbeiro trabalha. */
   barbearia: Barbearia | null;
+  /**
+   * Presente = quem está usando é o BARBEIRO, e não a dona. Tela que é só
+   * da dona confere isto: ter `barbearia` não basta.
+   */
+  barbeiro: BarbeiroDaSessao | null;
+  perfis: Perfil[];
 };
+
+const SEM_SESSAO: Sessao = { logado: false, barbearia: null, barbeiro: null, perfis: [] };
+
+/** A sessão é desta barbearia, pela dona ou por um barbeiro dela? */
+export function ehDaCasa(sessao: Sessao, barbeariaId: string): boolean {
+  return sessao.barbearia?.id === barbeariaId;
+}
 
 /**
  * Quem está usando o sistema agora.
@@ -57,12 +84,41 @@ export type Sessao = {
  * cache entre usuários nem entre navegações — isso seria vazar sessão.
  */
 export const obterSessao = cache(async function obterSessao(): Promise<Sessao> {
-  if (!supabaseConfigurado) return { logado: false, barbearia: null };
+  if (!supabaseConfigurado) return SEM_SESSAO;
 
   const supabase = await criarClienteServidor();
 
   const user = await usuarioDaSessao(supabase);
-  if (!user) return { logado: false, barbearia: null };
+  if (!user) return SEM_SESSAO;
+
+  const acesso = await supabase.rpc("meu_acesso");
+  if (!acesso.error && acesso.data) {
+    const a = acesso.data as {
+      barbearia: (Omit<Barbearia, "telefone"> & { telefone: string | null }) | null;
+      barbeiro: BarbeiroDaSessao | null;
+      perfis: Perfil[];
+    };
+    return {
+      logado: true,
+      barbearia: a.barbearia
+        ? {
+            id: a.barbearia.id,
+            nome: a.barbearia.nome,
+            telefone: a.barbearia.telefone ?? undefined,
+            slug: a.barbearia.slug,
+            admin: a.barbearia.admin === true,
+          }
+        : null,
+      barbeiro: a.barbeiro,
+      perfis: a.perfis ?? [],
+    };
+  }
+  // PGRST202 = banco sem a 0052: segue pela leitura de antes, em que toda
+  // conta é uma barbearia.
+  if (acesso.error?.code !== "PGRST202") {
+    console.error("[BARBOS] erro ao ler o acesso:", acesso.error?.message);
+    return { logado: true, barbearia: null, barbeiro: null, perfis: [] };
+  }
 
   // `*` e não a lista de colunas: sem a 0044 no banco, pedir `admin` pelo
   // nome derrubaria a leitura e, com ela, a navegação de TODAS as contas.
@@ -75,7 +131,7 @@ export const obterSessao = cache(async function obterSessao(): Promise<Sessao> {
 
   if (error) {
     console.error("[BARBOS] erro ao ler a barbearia:", error.message);
-    return { logado: true, barbearia: null };
+    return { logado: true, barbearia: null, barbeiro: null, perfis: [] };
   }
 
   return {
@@ -87,6 +143,8 @@ export const obterSessao = cache(async function obterSessao(): Promise<Sessao> {
       slug: data.slug,
       admin: data.admin === true,
     },
+    barbeiro: null,
+    perfis: [],
   };
 });
 
@@ -137,8 +195,8 @@ async function usuarioDaSessao(
 /**
  * A barbearia da conta logada.
  *
- * Uma conta = uma barbearia, entao nao ha o que escolher: o RLS ja devolve
- * exatamente uma linha. Retorna null quando nao ha sessao.
+ * Para o barbeiro, e a casa em que ele trabalha (0052). Retorna null quando
+ * nao ha sessao.
  */
 export async function obterBarbearia(): Promise<Barbearia | null> {
   return (await obterSessao()).barbearia;

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 
 import { exigirConfig } from "@/lib/supabase/config";
+import { COOKIE_PERFIL, opcoesDoPerfil } from "@/lib/supabase/perfil";
 
 /**
  * Cliente do servidor (Server Components, Server Actions, Route Handlers).
@@ -14,6 +15,7 @@ export async function criarClienteServidor() {
   const armazem = await cookies();
 
   return createServerClient(url, chave, {
+    ...opcoesDoPerfil(armazem.get(COOKIE_PERFIL)?.value),
     cookies: {
       getAll() {
         return armazem.getAll();

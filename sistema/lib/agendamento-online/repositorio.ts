@@ -163,6 +163,8 @@ export const obterAgendaPublica = cache(async function obterAgendaPublica(
         telefone: typeof b.telefone === "string" && b.telefone.trim()
           ? b.telefone
           : null,
+        foto: typeof b.foto === "string" ? b.foto : null,
+        horario: horarioPublico(b.horario),
       })),
       // Ausente = banco ainda sem a 0020. Sem folga nenhuma é como o sistema
       // funcionava antes dela, então `false` é o padrão certo.
@@ -187,6 +189,22 @@ function texto(valor: unknown): string {
 function inteiro(valor: unknown): number {
   const n = Number(valor);
   return Number.isFinite(n) ? Math.round(n) : 0;
+}
+
+/** O horário próprio do barbeiro (0052). Ausente = segue a barbearia. */
+function horarioPublico(
+  bruto: unknown,
+): AgendaPublica["barbeiros"][number]["horario"] {
+  if (!bruto || typeof bruto !== "object") return null;
+  const h = bruto as Record<string, unknown>;
+  return {
+    diasAtendimento: Array.isArray(h.diasAtendimento) ? (h.diasAtendimento as number[]) : [],
+    abre: texto(h.abre),
+    fecha: texto(h.fecha),
+    porTurno: h.porTurno === true,
+    manha: turnoPublico(h.manha, CONFIGURACAO_PADRAO.manha),
+    tarde: turnoPublico(h.tarde, CONFIGURACAO_PADRAO.tarde),
+  };
 }
 
 function turnoPublico(

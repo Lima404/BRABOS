@@ -118,6 +118,8 @@ export const chaves = {
      * o que faz navegar entre as três não pedir a lista três vezes.
      */
     barbeiros: ["barbearia", "barbeiros"] as const,
+    /** Quem tem conta própria e os convites em aberto (0052). */
+    acessos: ["barbearia", "acessos"] as const,
     /** Celulares que recebem o aviso de agendamento (migração 0035). */
     aparelhos: ["barbearia", "aparelhos"] as const,
   },

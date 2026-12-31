@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarPlus, Inbox, Scissors, Trash2 } from "lucide-react";
 
 import { Alerta } from "@/components/ui/alerta";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Campo, Opcao } from "@/components/ui/campo";
@@ -11,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Input } from "@/components/ui/input";
+import { InputDeSenha } from "@/components/ui/input-senha";
 import { InputData, InputMes, InputSemana } from "@/components/ui/input-data";
 import { Markdown } from "@/components/ui/markdown";
 import { Modal } from "@/components/ui/modal";
@@ -342,6 +344,23 @@ export function Amostruario() {
           <Badge variant="outline">4 cadeiras</Badge>
           <Badge variant="destructive">Não compareceu</Badge>
         </Amostra>
+      </Secao>
+
+      <Secao
+        titulo="Avatar"
+        nota="Foto do barbeiro ou, sem ela, a primeira letra do nome. Sempre com o nome escrito ao lado."
+      >
+        <Amostra rotulo="Tamanhos">
+          <Avatar nome="João Silva" tamanho="pequeno" />
+          <Avatar nome="João Silva" />
+          <Avatar nome="João Silva" tamanho="grande" />
+        </Amostra>
+      </Secao>
+
+      <Secao titulo="Senha" nota="Com mostrar e ocultar. Usada no aceite do convite.">
+        <Campo rotulo="Senha">
+          <InputDeSenha autoComplete="off" />
+        </Campo>
       </Secao>
 
       <Secao

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { casaDaSessao } from "@/lib/supabase/casa";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { listarConvites } from "@/lib/convites/repositorio";
 import {
@@ -917,6 +918,33 @@ async function obterBarbeiroDaConta(
   return { ok: true };
 }
 
+const RECUSA_DO_BARBEIRO: Record<string, string> = {
+  barbeiro: "Esse barbeiro não existe nesta agenda.",
+  horario: "Esse barbeiro não atende nesse dia e horário. Escolha outro, ou ajuste os horários dele.",
+  bloqueio: "Esse barbeiro está de folga ou com o horário bloqueado. Escolha outro horário.",
+};
+
+/** O horário e os bloqueios de quem vai atender (0052). Nulo = pode. */
+async function recusaDoBarbeiro(
+  supabase: Awaited<ReturnType<typeof criarClienteServidor>>,
+  d: DadosAgendamento,
+  duracaoMin: number,
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc("motivo_para_nao_marcar", {
+    p_barbeiro: d.barbeiroId,
+    p_data: d.data,
+    p_horario: d.horario,
+    p_duracao: duracaoMin,
+  });
+  // Sem a 0052 ninguém tem horário próprio.
+  if (error?.code === "PGRST202") return null;
+  if (error) {
+    console.error("[BARBOS] horario do barbeiro:", error.code ?? "", error.message);
+    return "Não consegui conferir o horário do barbeiro. Tente de novo.";
+  }
+  return data ? (RECUSA_DO_BARBEIRO[data as string] ?? RECUSA_DO_BARBEIRO.horario) : null;
+}
+
 /**
  * Marca um horário. O preço do serviço é congelado na linha — reajuste de
  * tabela depois não reescreve o histórico (ver AGENTS.md).
@@ -972,6 +1000,9 @@ export async function criarAgendamento(
     const barbeiro = await obterBarbeiroDaConta(supabase, d.barbeiroId);
     if (!barbeiro.ok) return barbeiro;
 
+    const recusa = await recusaDoBarbeiro(supabase, d, servico.duracao_min);
+    if (recusa) return { ok: false, erro: recusa };
+
     const observacao = textoLivreParaBanco(d.observacao ?? "");
 
     // Com telefone, o cliente primeiro: o agendamento aponta para ele
@@ -983,7 +1014,7 @@ export async function criarAgendamento(
     if (!quem.ok) return quem;
 
     const { data: gravado, error } = await supabase.from("agendamentos").insert({
-      barbearia_id: user.id,
+      barbearia_id: await casaDaSessao(supabase, user.id),
       // Nome e telefone moram no cadastro do cliente, guardados uma vez;
       // `nome_atendido` só quando quem senta não é o dono do telefone.
       ...quem.colunas,
@@ -1101,6 +1132,23 @@ export async function atualizarAgendamento(
 
     const barbeiro = await obterBarbeiroDaConta(supabase, d.barbeiroId);
     if (!barbeiro.ok) return barbeiro;
+
+    // Só quando o horário MUDA: quem já estava marcado antes da folga pode
+    // ter a observação corrigida sem ser expulso.
+    const { data: atual } = await supabase
+      .from("agendamentos")
+      .select("data, horario, barbeiro_id, duracao_min")
+      .eq("id", id)
+      .maybeSingle();
+    const igual =
+      atual?.data === d.data &&
+      atual?.horario?.slice(0, 5) === d.horario &&
+      atual?.barbeiro_id === d.barbeiroId &&
+      atual?.duracao_min === servico.duracao_min;
+    if (!igual) {
+      const recusa = await recusaDoBarbeiro(supabase, d, servico.duracao_min);
+      if (recusa) return { ok: false, erro: recusa };
+    }
 
     const observacao = textoLivreParaBanco(d.observacao ?? "");
 
@@ -1505,7 +1553,7 @@ export async function criarConvite(entrada: {
     const { data, error } = await supabase
       .from("convites_agendamento")
       .insert({
-        barbearia_id: user.id,
+        barbearia_id: await casaDaSessao(supabase, user.id),
         apelido: apelidoParaBanco(entrada.apelido),
         expira_em: expiraEm,
         usos_max: entrada.usosMax,

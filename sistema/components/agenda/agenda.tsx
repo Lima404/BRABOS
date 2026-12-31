@@ -8,6 +8,7 @@ import { BarraSuperior } from "@/components/agenda/barra-superior";
 import { CalendarioFC } from "@/components/agenda/calendario-fc";
 import { DialogoComanda } from "@/components/agenda/dialogo-comanda";
 import { DialogoConfiguracao } from "@/components/agenda/dialogo-configuracao";
+import { DialogoHorariosBarbeiro } from "@/components/agenda/dialogo-horarios-barbeiro";
 import { DialogoLinkAgendamento } from "@/components/agenda/dialogo-link-agendamento";
 import { DialogoNovoAgendamento } from "@/components/agenda/dialogo-novo-agendamento";
 import {
@@ -24,6 +25,11 @@ import {
   lerBarbeiroSalvo,
   salvarBarbeiroEscolhido,
 } from "@/lib/agenda/barbeiro-salvo";
+import {
+  bloqueiosDoDia,
+  configuracaoDoBarbeiro,
+  diasBloqueados,
+} from "@/lib/agenda/barbeiro";
 import { podeGuardar } from "@/lib/cookies/consentimento";
 import { buscarBarbeiros } from "@/lib/barbearia/api";
 import { chaves } from "@/lib/query";
@@ -38,10 +44,16 @@ import { hojeNaBarbearia, mesISO } from "@/lib/formato";
 export function Agenda({
   mesInicial,
   slug,
+  proprioId,
 }: {
   mesInicial: string;
   /** Apelido público da barbearia. Ausente = conta sem linha em `barbearias`. */
   slug?: string;
+  /**
+   * O barbeiro que está usando, com a conta dele (0052). Ele opera a agenda
+   * de todos, mas não configura a casa: a engrenagem abre os horários DELE.
+   */
+  proprioId?: string;
 }) {
   const [mes, setMes] = useState(mesInicial);
   // `hojeNaBarbearia()` e nao `new Date()`: o servidor renderiza esta tela
@@ -343,7 +355,10 @@ export function Agenda({
   // primeiro. Era um efeito que copiava isso para o estado — um render a
   // mais a cada carga da equipe. Enquanto a lista carrega, fica `null`, e o
   // salvo não é apagado (apagar era o que perdia a escolha no F5).
-  const preferido = barbeiroEscolhido ?? barbeiroSalvo;
+  //
+  // O barbeiro com conta sempre abre na dele. O salvo é do NAVEGADOR, que
+  // pode ser o do balcão, com a última escolha de outra pessoa.
+  const preferido = barbeiroEscolhido ?? proprioId ?? barbeiroSalvo;
   const barbeiroId =
     preferido && barbeiros.some((b) => b.id === preferido)
       ? preferido
@@ -351,13 +366,31 @@ export function Agenda({
 
   function escolherBarbeiro(id: string) {
     setBarbeiroEscolhido(id);
-    if (podeGuardar("agenda")) salvarBarbeiroEscolhido(id);
+    if (!proprioId && podeGuardar("agenda")) salvarBarbeiroEscolhido(id);
   }
 
   const configuracao = ajustes?.configuracao ?? CONFIGURACAO_PADRAO;
   const servicos = useMemo(() => ajustes?.servicos ?? [], [ajustes]);
   const folgas = useMemo(() => ajustes?.folgas ?? [], [ajustes]);
   const diasDeFolga = useMemo(() => datasDeFolga(folgas), [folgas]);
+  const horarios = useMemo(() => ajustes?.horarios ?? [], [ajustes]);
+  const bloqueios = useMemo(() => ajustes?.bloqueios ?? [], [ajustes]);
+
+  // O calendário sombreia pelo barbeiro escolhido: os dias dele, e as
+  // folgas dele junto com as da casa (0052).
+  const configuracaoVisivel = useMemo(
+    () =>
+      configuracaoDoBarbeiro(
+        configuracao,
+        horarios.find((h) => h.barbeiroId === barbeiroId),
+      ),
+    [configuracao, horarios, barbeiroId],
+  );
+  const folgasVisiveis = useMemo(
+    () => new Set([...diasDeFolga, ...diasBloqueados(bloqueios, barbeiroId)]),
+    [diasDeFolga, bloqueios, barbeiroId],
+  );
+  const proprio = barbeiros.find((b) => b.id === proprioId);
 
   // Desativado nao entra na legenda nem no filtro; o agendamento antigo dele
   // continua aparecendo no calendario, com a cor que tinha.
@@ -451,6 +484,7 @@ export function Agenda({
         aoNovoAgendamento={abrirNovoAgendamento}
         totalNoMes={visiveis.length}
         barbeiros={barbeiros}
+        doBarbeiro={Boolean(proprioId)}
         barbeiroId={barbeiroId}
         aoMudarBarbeiro={escolherBarbeiro}
         equipeFalhou={equipeFalhou}
@@ -469,7 +503,7 @@ export function Agenda({
           aoAlternar={alternarServico}
           aoLimpar={() => setServicosAtivos(new Set())}
           contagens={contagens}
-          aoConfigurar={abrirConfiguracao}
+          aoConfigurar={proprioId ? undefined : abrirConfiguracao}
         />
       )}
 
@@ -492,6 +526,7 @@ export function Agenda({
           <PainelDia
             dia={dia}
             agendamentos={doDia}
+            bloqueios={bloqueiosDoDia(bloqueios, barbeiroId, dia)}
             aoNovoAgendamento={abrirNovoAgendamento}
             aoEditar={abrirEdicao}
             aoConcluir={abrirComanda}
@@ -512,8 +547,8 @@ export function Agenda({
             diaSelecionado={dia}
             aoSelecionarDia={setDia}
             aoMudarMes={setMes}
-            configuracao={configuracao}
-            folgas={diasDeFolga}
+            configuracao={configuracaoVisivel}
+            folgas={folgasVisiveis}
           />
         </div>
       </div>
@@ -527,14 +562,27 @@ export function Agenda({
         </Button>
       </div>
 
-      <DialogoConfiguracao
-        aberto={config.aberto}
-        sessao={config.sessao}
-        aoMudarAberto={(aberto) => setConfig((c) => ({ ...c, aberto }))}
-        configuracao={configuracao}
-        servicos={servicos}
-        folgas={folgas}
-      />
+      {!proprioId ? (
+        <DialogoConfiguracao
+          aberto={config.aberto}
+          sessao={config.sessao}
+          aoMudarAberto={(aberto) => setConfig((c) => ({ ...c, aberto }))}
+          configuracao={configuracao}
+          servicos={servicos}
+          folgas={folgas}
+        />
+      ) : proprio ? (
+        <DialogoHorariosBarbeiro
+          aberto={config.aberto}
+          sessao={config.sessao}
+          aoMudarAberto={(aberto) => setConfig((c) => ({ ...c, aberto }))}
+          barbeiro={proprio}
+          proprio
+          casa={configuracao}
+          horario={horarios.find((h) => h.barbeiroId === proprioId)}
+          bloqueios={bloqueios}
+        />
+      ) : null}
 
       {slug ? (
         <DialogoLinkAgendamento
@@ -571,6 +619,8 @@ export function Agenda({
         agendamentos={agendamentos}
         configuracao={configuracao}
         folgas={diasDeFolga}
+        horarios={horarios}
+        bloqueios={bloqueios}
       />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { casaDaSessao } from "@/lib/supabase/casa";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 import { ehTipoProduto, type TipoProduto } from "@/lib/estoque/tipos";
 import { nomeParaBanco } from "@/lib/formato";
@@ -131,7 +132,10 @@ export async function salvarProduto(d: DadosProduto): Promise<Resultado> {
       ? await supabase.from("produtos").update(campos).eq("id", d.id)
       : await supabase
           .from("produtos")
-          .insert({ ...campos, barbearia_id: user.id });
+          .insert({
+            ...campos,
+            barbearia_id: await casaDaSessao(supabase, user.id),
+          });
 
     if (error) return traduzir("salvar produto", error);
 

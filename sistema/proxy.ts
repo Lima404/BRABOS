@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 import { SUPABASE_CHAVE, SUPABASE_URL } from "@/lib/supabase/config";
+import { COOKIE_PERFIL, opcoesDoPerfil } from "@/lib/supabase/perfil";
 
 /**
  * Rotas de entrada: quem JÁ está logado não tem o que fazer nelas e é
@@ -64,6 +65,22 @@ const ROTAS_ABERTAS = [
   "/termos",
   "/privacidade",
   "/cookies",
+  // O convite do barbeiro (0052). Aberta e NÃO de entrada: quem já está
+  // logado também aceita convite por aqui.
+  "/convite",
+];
+
+/**
+ * Telas que são só da barbearia: equipe, dados da casa e o que é da BARBOS.
+ * Agenda, estoque, dashboard e loja o barbeiro também usa (0053). Ele volta
+ * para a agenda. Isto é conveniência de tela: quem barra o dado
+ * é o RLS, que não entrega essas linhas a ele.
+ */
+const ROTAS_DA_BARBEARIA = [
+  "/barbearia",
+  "/admin",
+  "/notificacoes",
+  "/patch-notes",
 ];
 
 /**
@@ -101,6 +118,7 @@ export async function proxy(request: NextRequest) {
   let resposta = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_CHAVE, {
+    ...opcoesDoPerfil(request.cookies.get(COOKIE_PERFIL)?.value),
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -200,16 +218,17 @@ export async function proxy(request: NextRequest) {
   // fora, coluna que ainda não existe antes da migração) deixa passar,
   // pelo mesmo motivo do LAÇO 1: falha de transporte não é inadimplência.
   if (user && !ehAberta && !comecaCom(caminho, ROTAS_SEM_PAGAMENTO)) {
-    const { data, error } = await supabase
-      .from("barbearias")
-      .select("pagamento_ativo")
-      .maybeSingle();
+    const { papel, pagamentoAtivo } = await lerAcesso(supabase);
 
-    if (!error && data && data.pagamento_ativo === false) {
+    // Barbeiro que saiu da equipe: a conta existe e não abre nada. A tela
+    // de assinatura explica (0052).
+    if (papel === "nenhum" || pagamentoAtivo === false) {
       if (ehApi) {
         return herdarCookies(
           resposta,
-          NextResponse.json({ erro: "Assinatura pendente." }, { status: 402 }),
+          papel === "nenhum"
+            ? NextResponse.json({ erro: "Sem acesso." }, { status: 403 })
+            : NextResponse.json({ erro: "Assinatura pendente." }, { status: 402 }),
         );
       }
       const destino = request.nextUrl.clone();
@@ -217,9 +236,43 @@ export async function proxy(request: NextRequest) {
       destino.search = "";
       return herdarCookies(resposta, NextResponse.redirect(destino));
     }
+
+    if (papel === "barbeiro" && comecaCom(caminho, ROTAS_DA_BARBEARIA)) {
+      if (ehApi) {
+        return herdarCookies(
+          resposta,
+          NextResponse.json({ erro: "Sem permissão." }, { status: 403 }),
+        );
+      }
+      const destino = request.nextUrl.clone();
+      destino.pathname = "/agenda";
+      destino.search = "";
+      return herdarCookies(resposta, NextResponse.redirect(destino));
+    }
   }
 
   return resposta;
+}
+
+/**
+ * Papel e pagamento da conta. Campo ausente = não deu para saber, e aí o
+ * proxy não barra. Sem a 0052 no banco, cai na leitura de antes.
+ */
+async function lerAcesso(
+  supabase: ReturnType<typeof createServerClient>,
+): Promise<{ papel?: string; pagamentoAtivo?: boolean }> {
+  const { data, error } = await supabase.rpc("meu_acesso");
+  if (!error && data) {
+    const a = data as { papel?: string; barbearia?: { pagamentoAtivo?: boolean } | null };
+    return { papel: a.papel, pagamentoAtivo: a.barbearia?.pagamentoAtivo };
+  }
+  if (error?.code !== "PGRST202") return {};
+
+  const antiga = await supabase
+    .from("barbearias")
+    .select("pagamento_ativo")
+    .maybeSingle();
+  return { pagamentoAtivo: antiga.data?.pagamento_ativo };
 }
 
 /**

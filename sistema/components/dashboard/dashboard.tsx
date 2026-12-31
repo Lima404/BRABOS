@@ -230,7 +230,7 @@ export function Dashboard({
             ) : null}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           {/* Primeiro e em destaque: na barbearia que não usa agenda, este
               botão é o ÚNICO jeito de o número existir. Quem usa agenda
               nunca precisa dele. */}

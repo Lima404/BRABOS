@@ -6,7 +6,9 @@ import { Sino } from "@/components/comunicados/sino";
 import { MenuMobile } from "@/components/navegacao/menu-mobile";
 import { Logo } from "@/components/marca/logo";
 import { TemaToggle } from "@/components/tema-toggle";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import type { BarbeiroDaSessao, Perfil } from "@/lib/conta";
 import { supabaseConfigurado } from "@/lib/supabase/config";
 
 /**
@@ -23,10 +25,15 @@ import { supabaseConfigurado } from "@/lib/supabase/config";
 export function Cabecalho({
   logado,
   admin = false,
+  barbeiro,
+  perfis,
   nomeBarbearia,
 }: {
   logado: boolean;
   admin?: boolean;
+  /** Presente = quem está logado é um barbeiro da equipe (0052). */
+  barbeiro: BarbeiroDaSessao | null;
+  perfis: Perfil[];
   nomeBarbearia?: string;
 }) {
   return (
@@ -36,6 +43,8 @@ export function Cabecalho({
           <MenuMobile
             logado={logado}
             admin={admin}
+            barbeiroId={barbeiro?.id}
+            perfis={perfis}
             nomeBarbearia={nomeBarbearia}
           />
 
@@ -65,7 +74,16 @@ export function Cabecalho({
         <div className="flex shrink-0 items-center gap-1">
           {/* As notificações do BARBOS (0044). Só com conta: quem abriu a
               loja pelo QR code é cliente da barbearia, não dono dela. */}
-          {logado && supabaseConfigurado ? <Sino /> : null}
+          {logado && !barbeiro && supabaseConfigurado ? <Sino /> : null}
+          {barbeiro ? (
+            <Link
+              href="/perfil"
+              aria-label="Meu perfil"
+              className="grid size-11 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <Avatar nome={barbeiro.nome} foto={barbeiro.foto} />
+            </Link>
+          ) : null}
           <TemaToggle />
 
           {!supabaseConfigurado ? null : logado ? (

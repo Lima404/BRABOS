@@ -1,13 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertTriangle, CalendarPlus, Check, ChevronDown, Clock, Pencil, Repeat } from "lucide-react";
+import { AlertTriangle, CalendarOff, CalendarPlus, Check, ChevronDown, Clock, Pencil, Repeat } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { ChaveSquish } from "@/components/ui/chave-squish";
 import { CLASSES_SERVICO, ESTADOS, type Agendamento } from "@/lib/agenda/tipos";
 import { diaComSemana, diaCurto, ehHoje, moeda } from "@/lib/formato";
+import { bloqueioPorExtenso, type BloqueioDoBarbeiro } from "@/lib/agenda/barbeiro";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,6 +25,7 @@ import { cn } from "@/lib/utils";
 export function PainelDia({
   dia,
   agendamentos,
+  bloqueios = [],
   aoNovoAgendamento,
   aoEditar,
   aoConcluir,
@@ -34,6 +36,8 @@ export function PainelDia({
   /** AAAA-MM-DD */
   dia: string;
   agendamentos: Agendamento[];
+  /** Folga e pausa do barbeiro da tela, neste dia (0052). */
+  bloqueios?: BloqueioDoBarbeiro[];
   aoNovoAgendamento: () => void;
   aoEditar: (agendamento: Agendamento) => void;
   /** Abre a comanda do atendimento; quem conclui de fato e o modal. */
@@ -121,6 +125,23 @@ export function PainelDia({
           </label>
         ) : null}
       </header>
+
+      {bloqueios.length > 0 ? (
+        <ul className="flex flex-col gap-2">
+          {bloqueios.map((b) => (
+            <li
+              key={b.id}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-dashed border-border bg-secondary/40 px-3 text-sm font-medium"
+            >
+              <CalendarOff
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              {bloqueioPorExtenso(b)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {agendamentos.length === 0 ? (
         <EstadoVazio

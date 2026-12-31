@@ -316,8 +316,13 @@ export function LinhaDoTempoDia({
 
           {/* Agendamentos já existentes */}
           {doDia.map((a) => {
-            const inicio = minutosDe(a.horario);
-            const fim = inicio + a.servico.duracaoMin;
+            // Recortado na faixa: a folga do barbeiro ocupa as 24 horas.
+            const inicio = Math.max(minutosDe(a.horario), abreMin);
+            const fim = Math.min(
+              minutosDe(a.horario) + a.servico.duracaoMin,
+              abreMin + totalMin,
+            );
+            if (fim <= inicio) return null;
             const top = ((inicio - abreMin) / 60) * PX_POR_HORA;
             const h = Math.max(
               ((fim - inicio) / 60) * PX_POR_HORA,
@@ -338,8 +343,12 @@ export function LinhaDoTempoDia({
                 title={`${a.horario} · ${a.clienteNome}`}
               >
                 <p className="truncate text-xs font-semibold">
-                  <span data-numero>{a.horario}</span>
-                  {" · "}
+                  {a.duracaoMin < 24 * 60 ? (
+                    <>
+                      <span data-numero>{a.horario}</span>
+                      {" · "}
+                    </>
+                  ) : null}
                   {a.clienteNome}
                 </p>
                 <p className="truncate text-[11px] opacity-80">

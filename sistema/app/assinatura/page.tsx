@@ -9,6 +9,7 @@ import { Alerta } from "@/components/ui/alerta";
 import { Button } from "@/components/ui/button";
 import { dataCurta, diaCurto, linkDoWhatsApp, moeda } from "@/lib/formato";
 import { PLANOS, WHATSAPP_DO_BARBOS } from "@/lib/pagamento/planos";
+import { obterSessao } from "@/lib/conta";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
 export const metadata: Metadata = { title: "Assinatura" };
@@ -59,6 +60,18 @@ export default async function AssinaturaPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/entrar");
+
+  // O barbeiro não paga nem vê a assinatura da casa (0052).
+  const sessao = await obterSessao();
+  if (sessao.barbeiro || !sessao.barbearia) {
+    const { data: acesso } = await supabase.rpc("meu_acesso");
+    if (sessao.barbeiro) {
+      // Com a casa em dia não há o que avisar: "agenda pausada" seria mentira.
+      if (acesso?.barbearia?.pagamentoAtivo) redirect("/agenda");
+      return <SemAcesso nome={sessao.barbearia?.nome} />;
+    }
+    if (acesso?.papel === "nenhum") return <SemAcesso />;
+  }
 
   const { data, error } = await supabase.rpc("minha_assinatura").maybeSingle<Assinatura>();
   if (!error && data?.pagamento_ativo) redirect("/agenda");
@@ -143,6 +156,43 @@ export default async function AssinaturaPage() {
         </form>
 
         <LinksLegais className="mt-4 justify-center" />
+      </div>
+    </main>
+  );
+}
+
+/** O barbeiro, quando a casa está pausada ou quando ele saiu da equipe. */
+function SemAcesso({ nome }: { nome?: string }) {
+  return (
+    <main className="flex flex-1 items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="mb-8 flex justify-center">
+          <Logo largura={168} />
+        </div>
+        <div className="space-y-6 rounded-xl border border-border bg-card p-6 shadow-sm">
+          <div className="space-y-2">
+            <h1 className="text-xl font-semibold">
+              {nome ? "Agenda pausada" : "Você não está em nenhuma equipe"}
+            </h1>
+            <p className="text-base text-muted-foreground">
+              {nome
+                ? `O acesso da ${nome} ao BARBOS está pausado. Fale com a barbearia. Seus horários continuam guardados.`
+                : "Seu acesso à barbearia foi encerrado. Se foi engano, peça um convite novo a ela."}
+            </p>
+          </div>
+          <Button asChild variant="outline" className="w-full">
+            <a href="/agenda">
+              <RefreshCw aria-hidden="true" />
+              Tentar de novo
+            </a>
+          </Button>
+        </div>
+        <form action={sair} className="mt-6 text-center">
+          <Button type="submit" variant="ghost">
+            <LogOut aria-hidden="true" />
+            Sair da conta
+          </Button>
+        </form>
       </div>
     </main>
   );

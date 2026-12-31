@@ -31,8 +31,11 @@ export function Legenda({
   aoAlternar: (id: string) => void;
   aoLimpar: () => void;
   contagens: Record<string, number>;
-  /** Abre a configuração — a saída do estado vazio. */
-  aoConfigurar: () => void;
+  /**
+   * Abre a configuração — a saída do estado vazio. Ausente para o barbeiro
+   * (0052): o cardápio é da barbearia.
+   */
+  aoConfigurar?: () => void;
 }) {
   const filtrando = ativos.size > 0;
 
@@ -41,17 +44,19 @@ export function Legenda({
       <div className="flex flex-col items-start gap-3 rounded-lg border border-border bg-card px-3 py-3 sm:flex-row sm:items-center">
         <p className="min-w-0 flex-1 text-sm text-muted-foreground">
           Nenhum serviço cadastrado ainda. Sem serviço não dá pra marcar
-          horário — comece pelo mais pedido.
+          horário{aoConfigurar ? " — comece pelo mais pedido." : ". Peça à barbearia para cadastrar."}
         </p>
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full sm:w-auto"
-          onClick={aoConfigurar}
-        >
-          <Plus />
-          Cadastrar serviço
-        </Button>
+        {aoConfigurar ? (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full sm:w-auto"
+            onClick={aoConfigurar}
+          >
+            <Plus />
+            Cadastrar serviço
+          </Button>
+        ) : null}
       </div>
     );
   }

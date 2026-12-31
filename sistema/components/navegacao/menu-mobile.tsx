@@ -5,6 +5,7 @@ import { Menu } from "lucide-react";
 
 import { LinksLegais } from "@/components/legal/links-legais";
 import { ListaRotas } from "@/components/navegacao/lista-rotas";
+import { SeletorDePerfil } from "@/components/navegacao/seletor-de-perfil";
 import { Logo } from "@/components/marca/logo";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +16,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import type { Perfil } from "@/lib/conta";
 
 /**
  * Menu do celular. Some no desktop, onde a sidebar fica fixa.
@@ -26,10 +28,14 @@ import {
 export function MenuMobile({
   logado,
   admin = false,
+  barbeiroId,
+  perfis,
   nomeBarbearia,
 }: {
   logado: boolean;
   admin?: boolean;
+  barbeiroId?: string;
+  perfis: Perfil[];
   nomeBarbearia?: string;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -63,11 +69,14 @@ export function MenuMobile({
           </SheetDescription>
         </SheetHeader>
 
+        <SeletorDePerfil perfis={perfis} atual={barbeiroId} className="px-3 pt-3" />
+
         {/* Fecha ao navegar: menu aberto por cima da tela nova confunde. */}
         <ListaRotas
           className="p-3"
           logado={logado}
           admin={admin}
+          barbeiro={Boolean(barbeiroId)}
           aoNavegar={() => setAberto(false)}
         />
 

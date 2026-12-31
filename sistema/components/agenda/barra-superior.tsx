@@ -8,6 +8,7 @@ import {
   Settings,
 } from "lucide-react";
 
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -35,6 +36,7 @@ export function BarraSuperior({
   totalNoMes,
   barbeiros,
   equipeFalhou,
+  doBarbeiro = false,
   barbeiroId,
   aoMudarBarbeiro,
 }: {
@@ -49,11 +51,14 @@ export function BarraSuperior({
   barbeiros: Barbeiro[];
   /** A leitura da equipe falhou — diferente de "não tem equipe". */
   equipeFalhou?: boolean;
+  /** Para o barbeiro (0052), a engrenagem abre os horários dele. */
+  doBarbeiro?: boolean;
   /** `null` = ainda sem escolha (lista vazia ou carregando). */
   barbeiroId: string | null;
   aoMudarBarbeiro: (id: string) => void;
 }) {
   const semEquipe = barbeiros.length === 0;
+  const rotuloDaEngrenagem = doBarbeiro ? "Meus horários e folgas" : "Configurar agenda";
 
   return (
     // Duas linhas até `lg`, uma só a partir dali.
@@ -132,7 +137,10 @@ export function BarraSuperior({
             <SelectConteudo>
               {barbeiros.map((b) => (
                 <SelectItem key={b.id} value={b.id}>
-                  {b.nome}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Avatar nome={b.nome} foto={b.foto} tamanho="pequeno" />
+                    <span className="truncate">{b.nome}</span>
+                  </span>
                 </SelectItem>
               ))}
             </SelectConteudo>
@@ -162,8 +170,8 @@ export function BarraSuperior({
           size="icon-lg"
           className="shrink-0"
           onClick={aoConfigurar}
-          aria-label="Configurar agenda"
-          title="Configurar agenda"
+          aria-label={rotuloDaEngrenagem}
+          title={rotuloDaEngrenagem}
         >
           <Settings />
         </Button>

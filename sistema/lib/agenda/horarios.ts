@@ -62,6 +62,7 @@ function emHhmm(minutos: number): string {
  * o almoço.
  */
 export function intervalosDoDia(config: ConfiguracaoAgenda): TurnoHorario[] {
+  if (config.faixas) return config.faixas;
   if (!config.porTurno) {
     return [{ abre: config.abre, fecha: config.fecha }];
   }
@@ -179,6 +180,12 @@ export function horariosDaGrade(
 export function mensagemForaDoExpediente(
   config: ConfiguracaoAgenda,
 ): string {
+  if (config.faixas) {
+    const faixas = config.faixas.map((f) => `${f.abre} às ${f.fecha}`).join(" e ");
+    return faixas
+      ? `Fora do horário desse barbeiro (${faixas}).`
+      : "Esse barbeiro não tem horário de atendimento dentro do expediente.";
+  }
   const lacunas = lacunasDoDia(config);
   if (lacunas.length > 0) {
     const l = lacunas[0]!;

@@ -5,6 +5,7 @@ import type {
   ConfiguracaoAgenda,
   Servico,
 } from "@/lib/agenda/tipos";
+import type { HorarioDoBarbeiro } from "@/lib/agenda/barbeiro";
 import type { Barbeiro } from "@/lib/barbearia/tipos";
 
 /**
@@ -40,6 +41,9 @@ export type HorarioOcupado = {
  */
 export type BarbeiroPublico = Pick<Barbeiro, "id" | "nome"> & {
   telefone: string | null;
+  foto: string | null;
+  /** Null = segue o horário da barbearia (0052). */
+  horario: Omit<HorarioDoBarbeiro, "barbeiroId"> | null;
 };
 
 /**

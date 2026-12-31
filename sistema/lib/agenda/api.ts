@@ -1,3 +1,4 @@
+import type { BloqueioDoBarbeiro, HorarioDoBarbeiro } from "@/lib/agenda/barbeiro";
 import type {
   Agendamento,
   ConfiguracaoAgenda,
@@ -42,6 +43,9 @@ export type ConfiguracaoCompleta = {
   servicos: Servico[];
   /** Dias avulsos fechados. Vazio quando a barbearia não marcou nenhum. */
   folgas: Folga[];
+  /** Só de quem tem horário próprio (0052). */
+  horarios: HorarioDoBarbeiro[];
+  bloqueios: BloqueioDoBarbeiro[];
 };
 
 export async function buscarConfiguracao(): Promise<ConfiguracaoCompleta> {

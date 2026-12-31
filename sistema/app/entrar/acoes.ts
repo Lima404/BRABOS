@@ -1,7 +1,9 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { COOKIE_PERFIL } from "@/lib/supabase/perfil";
 import { criarClienteServidor } from "@/lib/supabase/servidor";
 
 export type EstadoLogin = { erro?: string };
@@ -74,5 +76,6 @@ export async function entrar(
 export async function sair() {
   const supabase = await criarClienteServidor();
   await supabase.auth.signOut();
+  (await cookies()).delete(COOKIE_PERFIL);
   redirect("/entrar");
 }

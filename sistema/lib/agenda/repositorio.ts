@@ -18,6 +18,8 @@ import {
   type HorarioFixo,
   type PuloDoFixo,
 } from "@/lib/agenda/horario-fixo";
+import type { BloqueioDoBarbeiro, HorarioDoBarbeiro } from "@/lib/agenda/barbeiro";
+import type { ConfiguracaoCompleta } from "@/lib/agenda/api";
 import { mascararTelefone } from "@/lib/formato";
 
 /**
@@ -194,6 +196,71 @@ export async function listarFolgas(): Promise<Folga[]> {
   }
 
   return (data ?? []).map((l) => ({ data: l.data as string }));
+}
+
+// ============================================================
+// Horário e bloqueio de cada barbeiro (0052)
+// ============================================================
+
+/** Sem a 0052, ou com erro: ninguém tem horário próprio, como era antes. */
+async function listarDosBarbeiros(): Promise<{
+  horarios: HorarioDoBarbeiro[];
+  bloqueios: BloqueioDoBarbeiro[];
+}> {
+  const supabase = await criarClienteServidor();
+  const [h, b] = await Promise.all([
+    supabase
+      .from("horarios_barbeiro")
+      .select(
+        "barbeiro_id, dias_atendimento, abre, fecha, por_turno, manha_abre, manha_fecha, tarde_abre, tarde_fecha",
+      ),
+    supabase
+      .from("bloqueios_barbeiro")
+      .select("id, barbeiro_id, tipo, inicio, fim, hora_inicio, hora_fim")
+      .order("inicio", { ascending: true })
+      .order("hora_inicio", { ascending: true }),
+  ]);
+
+  for (const erro of [h.error, b.error]) {
+    // PGRST205 = tabela ausente. Outro erro não pode passar em silêncio: a
+    // agenda ofereceria o dia de folga de alguém.
+    if (erro && erro.code !== "PGRST205") {
+      console.error("[BARBOS] erro ao ler horario dos barbeiros:", erro.message);
+      throw new Error("Não foi possível carregar os horários dos barbeiros.");
+    }
+  }
+
+  return {
+    horarios: (h.data ?? []).map((l) => ({
+      barbeiroId: l.barbeiro_id,
+      diasAtendimento: [...l.dias_atendimento].sort((x, y) => x - y),
+      abre: hhmm(l.abre),
+      fecha: hhmm(l.fecha),
+      porTurno: l.por_turno,
+      manha: turnoDaLinha(l.manha_abre, l.manha_fecha, CONFIGURACAO_PADRAO.manha),
+      tarde: turnoDaLinha(l.tarde_abre, l.tarde_fecha, CONFIGURACAO_PADRAO.tarde),
+    })),
+    bloqueios: (b.data ?? []).map((l) => ({
+      id: l.id,
+      barbeiroId: l.barbeiro_id,
+      tipo: l.tipo,
+      inicio: l.inicio,
+      fim: l.fim,
+      horaInicio: l.hora_inicio ? hhmm(l.hora_inicio) : null,
+      horaFim: l.hora_fim ? hhmm(l.hora_fim) : null,
+    })),
+  };
+}
+
+/** Tudo o que `chaves.agenda.configuracao` guarda. */
+export async function obterConfiguracaoCompleta(): Promise<ConfiguracaoCompleta> {
+  const [configuracao, servicos, folgas, dosBarbeiros] = await Promise.all([
+    obterConfiguracaoAgenda(),
+    listarServicos(),
+    listarFolgas(),
+    listarDosBarbeiros(),
+  ]);
+  return { configuracao, servicos, folgas, ...dosBarbeiros };
 }
 
 // ============================================================

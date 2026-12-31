@@ -143,6 +143,12 @@ export type ConfiguracaoAgenda = {
    * mais nada. Quem abre às 08:45 tem o primeiro horário às 09:00.
    */
   passoMin: PassoDeHorario;
+  /**
+   * As faixas do BARBEIRO, quando ele tem horário próprio (0052). Presente,
+   * manda no lugar de abre/fecha e dos turnos. Quem monta é
+   * `configuracaoDoBarbeiro`; no banco não existe.
+   */
+  faixas?: TurnoHorario[];
 };
 
 /**

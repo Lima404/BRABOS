@@ -36,12 +36,21 @@ import {
 } from "@/lib/agenda/comanda";
 import { conflitoCom, mensagemDeConflito } from "@/lib/agenda/conflitos";
 import {
+  atendeNoDiaDaSemana,
   cabeNoExpediente,
   mensagemForaDoExpediente,
   noPassoDaAgenda,
   passoDaAgenda,
   proximoHorarioLivre,
 } from "@/lib/agenda/horarios";
+import {
+  bloqueioComoAgendamento,
+  bloqueioPorExtenso,
+  bloqueiosDoDia,
+  configuracaoDoBarbeiro,
+  type BloqueioDoBarbeiro,
+  type HorarioDoBarbeiro,
+} from "@/lib/agenda/barbeiro";
 import { buscarComanda } from "@/lib/agenda/api";
 import { buscarProdutos } from "@/lib/estoque/api";
 import { chaves } from "@/lib/query";
@@ -84,8 +93,10 @@ export function DialogoNovoAgendamento({
   equipeFalhou,
   barbeiroIdInicial,
   agendamentos,
-  configuracao,
+  configuracao: casa,
   folgas,
+  horarios,
+  bloqueios,
 }: {
   aberto: boolean;
   sessao: number;
@@ -105,6 +116,9 @@ export function DialogoNovoAgendamento({
   configuracao: ConfiguracaoAgenda;
   /** Datas AAAA-MM-DD em que a barbearia não abre (migração 0020). */
   folgas: Set<string>;
+  /** Horário e bloqueio de cada barbeiro (0052). */
+  horarios: HorarioDoBarbeiro[];
+  bloqueios: BloqueioDoBarbeiro[];
 }) {
   return (
     <Conteudo
@@ -118,8 +132,10 @@ export function DialogoNovoAgendamento({
       equipeFalhou={equipeFalhou}
       barbeiroIdInicial={barbeiroIdInicial}
       agendamentos={agendamentos}
-      configuracao={configuracao}
+      configuracao={casa}
       folgas={folgas}
+      horarios={horarios}
+      bloqueios={bloqueios}
     />
   );
 }
@@ -140,8 +156,10 @@ function Conteudo({
   equipeFalhou,
   barbeiroIdInicial,
   agendamentos,
-  configuracao,
+  configuracao: casa,
   folgas,
+  horarios,
+  bloqueios,
 }: {
   aberto: boolean;
   aoMudarAberto: (aberto: boolean) => void;
@@ -155,6 +173,9 @@ function Conteudo({
   agendamentos: Agendamento[];
   configuracao: ConfiguracaoAgenda;
   folgas: Set<string>;
+  /** Horário e bloqueio de cada barbeiro (0052). */
+  horarios: HorarioDoBarbeiro[];
+  bloqueios: BloqueioDoBarbeiro[];
 }) {
   const clienteQuery = useQueryClient();
   const { avisar } = useToast();
@@ -175,6 +196,16 @@ function Conteudo({
    */
   const [barbeiroId, setBarbeiroId] = useState(
     emEdicao?.barbeiroId ?? barbeiroIdInicial ?? "",
+  );
+  // O expediente do barbeiro ESCOLHIDO: os horários oferecidos, a faixa do
+  // dia e a recusa saem todos daqui (0052).
+  const configuracao = useMemo(
+    () =>
+      configuracaoDoBarbeiro(
+        casa,
+        horarios.find((h) => h.barbeiroId === barbeiroId),
+      ),
+    [casa, horarios, barbeiroId],
   );
   // Vazio num agendamento novo, como o barbeiro: a pessoa escolhe.
   const [servicoId, setServicoId] = useState(emEdicao?.servico.id ?? "");
@@ -201,7 +232,12 @@ function Conteudo({
         data: diaInicial,
         duracaoMin,
         barbeiroId,
-        agendamentos,
+        agendamentos: [
+          ...agendamentos,
+          ...bloqueiosDoDia(bloqueios, barbeiroId, diaInicial).map((b) =>
+            bloqueioComoAgendamento(b, diaInicial),
+          ),
+        ],
         configuracao,
         agora: ehHoje(diaInicial) ? agoraNaBarbearia() : null,
       }) ?? configuracao.abre
@@ -398,6 +434,12 @@ function Conteudo({
     agendamentoId: emEdicao?.id,
   });
 
+  /** Folga e pausa do barbeiro escolhido, no dia escolhido (0052). */
+  const doDiaBloqueado = useMemo(
+    () => bloqueiosDoDia(bloqueios, barbeiroId, data),
+    [bloqueios, barbeiroId, data],
+  );
+
   function tentarSalvar(dados: DadosAgendamento) {
     // Na ordem dos campos: o telefone é o primeiro (0042). Aqui na agenda
     // ele é OPCIONAL (0047): o avulso que chegou na porta nem sempre deixa
@@ -469,7 +511,23 @@ function Conteudo({
     }
 
     const duracao = servico?.duracaoMin ?? 30;
-    if (!cabeNoExpediente(dados.horario, duracao, configuracao)) {
+    // Mesmo dia, hora, barbeiro e duração: a pessoa mexeu em outra coisa, e
+    // a folga marcada depois não pode travar a edição de quem já estava lá.
+    const mudouDeLugar =
+      !emEdicao ||
+      emEdicao.data !== dados.data ||
+      emEdicao.horario !== dados.horario ||
+      emEdicao.barbeiroId !== dados.barbeiroId ||
+      emEdicao.duracaoMin !== duracao;
+
+    if (mudouDeLugar && configuracao.faixas && !atendeNoDiaDaSemana(dados.data, configuracao)) {
+      const frase = `Esse barbeiro não atende em ${diaComSemana(dados.data)}. Escolha outra data, ou outro barbeiro.`;
+      setErro(frase);
+      avisar({ tom: "erro", titulo: "Barbeiro não atende", descricao: frase });
+      return;
+    }
+
+    if (!cabeNoExpediente(dados.horario, duracao, mudouDeLugar ? configuracao : casa)) {
       const frase = mensagemForaDoExpediente(configuracao);
       setErro(frase);
       avisar({
@@ -497,6 +555,26 @@ function Conteudo({
       // trocar só a observação seria recusado pelo próprio horário.
       emEdicao?.id,
     );
+
+    const bloqueio = mudouDeLugar
+      ? doDiaBloqueado.find((b) =>
+          conflitoCom(
+            {
+              data: dados.data,
+              horario: dados.horario,
+              duracaoMin: duracao,
+              barbeiroId: dados.barbeiroId,
+            },
+            [bloqueioComoAgendamento(b, dados.data)],
+          ),
+        )
+      : undefined;
+    if (bloqueio) {
+      const frase = `Esse barbeiro não atende nesse horário: ${bloqueioPorExtenso(bloqueio).toLowerCase()}.`;
+      setErro(frase);
+      avisar({ tom: "erro", titulo: "Horário bloqueado", descricao: frase });
+      return;
+    }
 
     if (jaOcupado) {
       const frase = mensagemDeConflito(jaOcupado);
@@ -541,11 +619,13 @@ function Conteudo({
    * observação viraria uma caça ao horário perdido.
    */
   const ocupacao = useMemo(
-    () =>
-      emEdicao
+    () => [
+      ...doDiaBloqueado.map((b) => bloqueioComoAgendamento(b, data)),
+      ...(emEdicao
         ? doBarbeiro.filter((x) => x.id !== emEdicao.id)
-        : doBarbeiro,
-    [doBarbeiro, emEdicao],
+        : doBarbeiro),
+    ],
+    [doBarbeiro, emEdicao, doDiaBloqueado, data],
   );
 
   return (
@@ -629,6 +709,17 @@ function Conteudo({
               <Alerta tom="aviso" titulo="Esse dia é folga">
                 A barbearia não abre em {diaComSemana(data)}. Escolha outra
                 data, ou desmarque a folga em Configurar agenda.
+              </Alerta>
+            </div>
+          ) : null}
+
+          {!folgas.has(data) &&
+          ((configuracao.faixas && !atendeNoDiaDaSemana(data, configuracao)) ||
+            doDiaBloqueado.some((b) => !b.horaInicio)) ? (
+            <div className="mt-4">
+              <Alerta tom="aviso" titulo="Esse barbeiro não atende nesse dia">
+                {diaComSemana(data)}: folga, ou fora dos dias dele. Escolha outra
+                data, ou outro barbeiro.
               </Alerta>
             </div>
           ) : null}
