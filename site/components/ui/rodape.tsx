@@ -126,9 +126,13 @@ export function Rodape() {
 
         <div className="faixa-barbearia" aria-hidden="true" />
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 sm:px-6">
-          <p className="text-xs text-graf-400">
-            BARBOS · gestão para barbearias · {new Date().getFullYear()}
-          </p>
+          <div className="text-xs leading-5 text-graf-400">
+            <p>BARBOS · gestão para barbearias · {new Date().getFullYear()}</p>
+            {/* Igual ao do sistema (`lib/legal/empresa.ts`): a Meta compara. */}
+            <p className="numeros">
+              66.891.969 GABRIEL ANTONIO FERREIRA DE LIMA - ME · CNPJ 66.891.969/0001-08
+            </p>
+          </div>
           <nav aria-label="Documentos legais" className="flex flex-wrap gap-x-5">
             {LEGAIS.map((documento) => (
               <a
